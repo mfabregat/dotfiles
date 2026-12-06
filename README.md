@@ -22,17 +22,6 @@ cd ~/dotfiles
 stow package
 ```
 
-## Colors
-
-All colors are defined once in [`palette/palette.json`](palette/palette.json)
-(quickshell, sway, helium, ghostty derive from it). To restyle everything:
-
-```bash
-python3 palette/generate.py   # regenerate derived configs (no restow needed)
-```
-
-See [`palette/README.md`](palette/README.md).
-
 ## Adding a new config
 
 To add a new configuration file, simply create the file in the corresponding package directory and then run `stow` to create the symlink. For example, for `package`:
@@ -44,6 +33,42 @@ mv ~/.config/package ~/dotfiles/package/.config/
 cd ~/dotfiles
 stow package
 ```
+
+## Pi
+
+Pi's agent directory (`~/.pi/agent`) is managed as the `pi` package. After `stow pi`, these are symlinked into this repo:
+
+| Path | Notes |
+|---|---|
+| `.pi/agent/settings.json` | Preferences (default model, `enabledModels`, TUI mode). Pi appends `lastChangelogVersion` on upgrade, so expect a one-line diff after updates. |
+| `.pi/agent/APPEND_SYSTEM.md` | Extra system-prompt instructions. |
+| `.pi/agent/extensions/` | Extensions. |
+
+Deliberately **not** tracked: `auth.json` (credentials), `sessions/`, `models-store.json`, `trust.json`, `bin/`, `npm/`, and extension-local configs. See `pi/.gitignore`.
+
+### Restoring Pi on a new machine
+
+```bash
+curl -fsSL https://pi.dev/install.sh | sh
+cd ~/dotfiles && stow pi
+pi   # then /login to authenticate
+```
+
+### Credentials
+
+API keys are never committed. `auth.json` is git-ignored and lives only on the machine. Authenticate with `/login` (the key is stored in `auth.json`, mode 600), or export a provider variable before starting Pi — for `opencode-go` that is `OPENCODE_API_KEY`:
+
+```bash
+export OPENCODE_API_KEY="$(cat ~/.pi/opencode-go.key)"   # keep that file out of git
+```
+
+If you ever want the credential *wiring* backed up (for example with many providers), Pi accepts a command instead of a literal key in `auth.json`:
+
+```json
+{ "opencode-go": { "type": "api_key", "key": "!gpg -dq ~/.secrets/opencode-go.gpg" } }
+```
+
+That file is still not committed as a symlink target — commit a template instead, so an OAuth `/login` never writes a live token into this public repo.
 
 ## GNOME and Ubuntu settings
 
