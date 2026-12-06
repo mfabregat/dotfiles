@@ -1,0 +1,2 @@
+# Package ignore rules are metadata for this repo, not a home-directory dotfile.
+\.gitignore

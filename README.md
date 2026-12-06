@@ -42,9 +42,19 @@ Pi's agent directory (`~/.pi/agent`) is managed as the `pi` package. After `stow
 |---|---|
 | `.pi/agent/settings.json` | Preferences (default model, `enabledModels`, TUI mode). Pi appends `lastChangelogVersion` on upgrade, so expect a one-line diff after updates. |
 | `.pi/agent/APPEND_SYSTEM.md` | Extra system-prompt instructions. |
-| `.pi/agent/extensions/` | Extensions. |
+| `.pi/agent/extensions/` | Extensions, including `session-title.ts`. |
 
 Deliberately **not** tracked: `auth.json` (credentials), `sessions/`, `models-store.json`, `trust.json`, `bin/`, `npm/`, and extension-local configs. See `pi/.gitignore`.
+
+### Session names
+
+`extensions/session-title.ts` names each session from its first real prompt and re-titles it when the work moves on:
+
+- The title comes from `opencode-go/deepseek-v4.1-flash` (6 words, capped at 40 characters), falling back to the prompt's first line if the call fails.
+- A drift check runs every 3 prompts with the `opencode-go/jev-1.14` classifier; above 0.85 probability of a new task, the session is re-titled from the latest prompt. Only names this extension set are ever replaced.
+- The name is mirrored into the terminal title as `name — dir`.
+
+It replaces `@nicknisi/pi-session-name`, which named sessions with a verbatim copy of the prompt on `opencode-go`: the provider rejects side requests without the `x-opencode-session` header (`400 MissingSessionID`), and that package never passes the session id. `session-title.ts` passes it as the `sessionId` stream option to `modelRegistry.complete()`; keep that argument if you edit the title call.
 
 ### Restoring Pi on a new machine
 
