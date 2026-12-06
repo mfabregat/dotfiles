@@ -1,0 +1,15 @@
+{
+  "lastChangelogVersion": "1.8.0",
+  "defaultProvider": "opencode-go",
+  "defaultModel": "kimi-k3",
+  "enabledModels": [
+    "opencode-go/deepseek-v4.1-flash",
+    "opencode-go/muse-spark-1.3-contributor",
+    "opencode-go/step-5-preview-free"
+  ],
+  "tuiMode": "fullscreen",
+  "terminal": {
+    "showTerminalProgress": false
+  },
+  "showHardwareCursor": false
+}
