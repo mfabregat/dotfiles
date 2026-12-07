@@ -11,7 +11,7 @@ GNOME_EXT_DIR=$HOME/.local/share/gnome-shell/extensions
 GNOME_EXT_FILE=$DOTFILES_DIR/install/gnome-extensions.txt
 
 module_gnome_desktop() {
-    apt_install unzip dconf-cli
+    apt_install curl unzip dconf-cli libglib2.0-bin
     install_gnome_extensions
     load_gnome_settings
     enable_gnome_extensions
@@ -43,6 +43,7 @@ install_gnome_extensions() {
 
         if [ "$current" = "$tag" ] && [ -f "$dest/metadata.json" ]; then
             info "extension up to date: $uuid ($tag)"
+            ensure_extension_schemas "$dest"
             continue
         fi
 
@@ -53,11 +54,34 @@ install_gnome_extensions() {
             if [ "$DRY_RUN" = 0 ]; then
                 printf '%s\n' "$tag" >"$dest/.version-tag"
             fi
+            ensure_extension_schemas "$dest"
             continue
         fi
 
         install_gnome_extension "$uuid" "$tag" "$dest"
+        ensure_extension_schemas "$dest"
     done <"$GNOME_EXT_FILE"
+}
+
+# Some ego zips ship schemas/*.gschema.xml without the compiled
+# gschemas.compiled (Media Controls is one); GNOME Shell then throws
+# "GLib.FileError: Failed to open .../gschemas.compiled" and disables the
+# extension. Extension Manager compiles it, `gnome-extensions install` does
+# too, so a plain unzip must do it as well.
+ensure_extension_schemas() {
+    local dest=$1 schemas=$1/schemas
+    if [ ! -d "$schemas" ] || ! compgen -G "$schemas/*.gschema.xml" >/dev/null; then
+        return 0
+    fi
+    if [ -f "$schemas/gschemas.compiled" ]; then
+        return 0
+    fi
+    if ! have glib-compile-schemas; then
+        warn "glib-compile-schemas is missing; $(basename -- "$dest") settings will not load"
+        return 0
+    fi
+    log "compiling settings schemas: $(basename -- "$dest")"
+    run glib-compile-schemas "$schemas"
 }
 
 # `gnome-extensions install` rejects extensions.gnome.org zips ("Can't
@@ -73,7 +97,7 @@ install_gnome_extension() {
     fi
 
     tmp=$(work_dir gnome-extensions)
-    curl -fsSL -o "$tmp/ext.zip" "$url" || die "could not download $uuid"
+    curl -fsSL -o "$tmp/ext.zip" "$url" || die "could not download $uuid from $url"
     rm -rf -- "$dest"
     mkdir -p -- "$dest"
     unzip -q "$tmp/ext.zip" -d "$dest" || die "could not unzip $uuid"

@@ -171,7 +171,12 @@ check_gnome_extensions() {
         '' | '#'*) continue ;;
         esac
         if [ -f "$GNOME_EXT_DIR/$uuid/metadata.json" ]; then
-            verify_ok "extension $uuid"
+            if compgen -G "$GNOME_EXT_DIR/$uuid/schemas/*.gschema.xml" >/dev/null &&
+                [ ! -f "$GNOME_EXT_DIR/$uuid/schemas/gschemas.compiled" ]; then
+                verify_miss "extension $uuid: schemas/gschemas.compiled is missing"
+            else
+                verify_ok "extension $uuid"
+            fi
         else
             verify_miss "extension $uuid is not installed"
         fi
