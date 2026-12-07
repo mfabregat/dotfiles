@@ -29,11 +29,16 @@
  * When there is no UI to ask (print/RPC modes), destructive commands on
  * external paths are denied — fail-safe.
  *
+ * The confirm dialog offers "allow once", "allow all this session", or deny.
+ * The session bypass is in-memory only (it ends with the session), shows a
+ * footer status while active, and can be turned back off with
+ * `/permission-gates on`.
+ *
  * Pure helpers (tokenize/splitCommands/analyzeSegment/decide/formatPrompt)
  * are exported for testing; the default export wires them into pi's tool_call
  * and user_bash.
  */
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionUIContext } from "@earendil-works/pi-coding-agent";
 import { homedir } from "node:os";
 import path from "node:path";
 import os from "node:os";
@@ -622,7 +627,39 @@ export function formatPrompt(command: string, decision: Decision, rootDir: strin
   return lines.join("\n");
 }
 
+// ── Gate dialog ────────────────────────────────────────────────────────
+// Labels deliberately start with Yes/No: RPC clients that answer a gate with
+// "Yes" (the old confirm-dialog labels) keep working.
+export const ALLOW_ONCE = "Yes";
+export const ALLOW_SESSION = "Yes, allow all this session";
+export const DENY = "No";
+
+export type GateChoice = "allow" | "allow-session" | "deny";
+
+/** Map a dialog answer to a gate decision. Unknown answers (cancel/escape) deny. */
+export function toGateChoice(answer: string | undefined): GateChoice {
+  if (answer === ALLOW_ONCE) return "allow";
+  if (answer === ALLOW_SESSION) return "allow-session";
+  return "deny";
+}
+
+/** Title for the gate dialog: the question, then the compact command preview. */
+export function formatGateTitle(prompt: string, command: string, decision: Decision, rootDir: string): string {
+  return `${prompt}\n\n${formatPrompt(command, decision, rootDir)}`;
+}
+
 export default function (pi: ExtensionAPI) {
+  // When true, every gate is skipped for the rest of this session. In-memory
+  // only: extensions are re-instantiated per session (new/resume/fork/reload),
+  // and session_start clears it explicitly for good measure.
+  let sessionAllowAll = false;
+  const STATUS_KEY = "permission-gates";
+
+  const setSessionAllowAll = (on: boolean, ui: ExtensionUIContext): void => {
+    sessionAllowAll = on;
+    ui.setStatus(STATUS_KEY, on ? "permission gates OFF (allow all)" : undefined);
+  };
+
   // Herdr's Pi integration (herdr-agent-state.ts) reports working/idle from agent
   // lifecycle events and otherwise only reacts to this custom event. While it
   // reports, Herdr skips its screen-based detection, so without this the pane
@@ -636,29 +673,85 @@ export default function (pi: ExtensionAPI) {
     }
   };
 
+  const GATE_PROMPT = "Destructive command outside workspace?";
+  const BYPASS_NOTICE = "Permission gates: OFF for this session — all commands will run without asking";
+
+  /** Ask the user. Enables the session bypass when they pick that option. */
+  const askToProceed = async (
+    ctx: { ui: ExtensionUIContext },
+    command: string,
+    decision: Decision,
+    rootDir: string,
+  ): Promise<GateChoice> => {
+    let answer: string | undefined;
+    reportHerdrBlocked(true, GATE_PROMPT);
+    try {
+      answer = await ctx.ui.select(
+        formatGateTitle(GATE_PROMPT, command, decision, rootDir),
+        [ALLOW_ONCE, ALLOW_SESSION, DENY],
+        { blockedKind: "permission" },
+      );
+    } finally {
+      reportHerdrBlocked(false);
+    }
+    const choice = toGateChoice(answer);
+    if (choice === "allow-session") setSessionAllowAll(true, ctx.ui);
+    return choice;
+  };
+
+  pi.on("session_start", (_event, ctx) => {
+    setSessionAllowAll(false, ctx.ui);
+  });
+
+  pi.registerCommand("permission-gates", {
+    description: "Show or change the permission gates for this session (on|off)",
+    handler: async (args, ctx) => {
+      const arg = args.trim().toLowerCase();
+      const state = sessionAllowAll ? "OFF (all commands allowed)" : "ON";
+      if (arg === "on") {
+        setSessionAllowAll(false, ctx.ui);
+        ctx.ui.notify("Permission gates: ON", "info");
+        return;
+      }
+      if (arg === "off") {
+        setSessionAllowAll(true, ctx.ui);
+        ctx.ui.notify(BYPASS_NOTICE, "warning");
+        return;
+      }
+      if (!ctx.hasUI) {
+        ctx.ui.notify(`Permission gates: ${state}`, "info");
+        return;
+      }
+      const toggle = sessionAllowAll ? "Turn gates back on" : "Turn gates off for this session";
+      const choice = await ctx.ui.select(`Permission gates are ${state}`, ["Keep as is", toggle], {
+        blockedKind: "question",
+      });
+      if (choice === toggle) {
+        const next = !sessionAllowAll;
+        setSessionAllowAll(next, ctx.ui);
+        ctx.ui.notify(next ? BYPASS_NOTICE : "Permission gates: ON", next ? "warning" : "info");
+      }
+    },
+  });
+
   pi.on("tool_call", async (event, ctx) => {
     if (event.toolName !== "bash") return;
+    if (sessionAllowAll) return;
     const input = event.input as { command?: string; cwd?: string };
     const startDir = input.cwd ? path.resolve(ctx.cwd, input.cwd) : ctx.cwd;
-    const decision = decide(input.command ?? "", ctx.cwd, startDir);
+    const command = input.command ?? "";
+    const decision = decide(command, ctx.cwd, startDir);
     if (decision.allow) return;
     if (!ctx.hasUI) {
       return { block: true, reason: `Denied: ${decision.reason}` };
     }
-    const prompt = "Destructive command outside workspace?";
-    let ok = false;
-    reportHerdrBlocked(true, prompt);
-    try {
-      ok = await ctx.ui.confirm(prompt, formatPrompt(input.command ?? "", decision, ctx.cwd));
-    } finally {
-      reportHerdrBlocked(false);
-    }
-    if (!ok) {
+    if ((await askToProceed(ctx, command, decision, ctx.cwd)) === "deny") {
       return { block: true, reason: `Denied by user: ${decision.reason}` };
     }
   });
 
   pi.on("user_bash", async (event, ctx) => {
+    if (sessionAllowAll) return;
     const decision = decide(event.command, ctx.cwd, event.cwd ?? ctx.cwd);
     if (decision.allow) return;
     if (!ctx.hasUI) {
@@ -666,15 +759,7 @@ export default function (pi: ExtensionAPI) {
         result: { output: `Blocked: ${decision.reason}`, exitCode: 1, cancelled: false, truncated: false },
       };
     }
-    const prompt = "Destructive command outside workspace?";
-    let ok = false;
-    reportHerdrBlocked(true, prompt);
-    try {
-      ok = await ctx.ui.confirm(prompt, formatPrompt(event.command, decision, ctx.cwd));
-    } finally {
-      reportHerdrBlocked(false);
-    }
-    if (!ok) {
+    if ((await askToProceed(ctx, event.command, decision, ctx.cwd)) === "deny") {
       return {
         result: { output: `Blocked by user: ${decision.reason}`, exitCode: 1, cancelled: false, truncated: false },
       };
