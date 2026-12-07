@@ -125,6 +125,25 @@ The `helium/` package is **not** stowed. It holds a Chromium `Preferences` snaps
 
 `~/.gitconfig` is stowed from the `git` package and holds the commit identity plus `init.defaultBranch = main`. Don't set it with `git config --global`, which rewrites the file and replaces the symlink — edit `git/.gitconfig` in the repo instead.
 
+## Spotify
+
+Spotify has no titlebar because it is forced onto X11, not because of an app config file or a GNOME extension. An X11 client is reparented into a `mutter-x11-frames` window, and mutter allocates no titlebar area for a maximized window: `_NET_FRAME_EXTENTS` is `0,0,0,0` and the frame is exactly the client size. Unmaximize it and the titlebar comes back; maximize and it goes away again.
+
+That launch command lives in two places:
+
+| Where | Value |
+|---|---|
+| GNOME keybinding `custom2` (`<Super>s`) | in `gnome/.config/dconf/gnome-settings.ini`, restored by `./gnome.sh load` |
+| `spotify/.local/share/applications/com.spotify.Client.desktop` | overrides the flatpak entry so the app grid, dock and `spotify:` URIs launch the same way |
+
+Both run `flatpak run --socket=x11 --nosocket=wayland com.spotify.Client`. Without the desktop override only the keybinding got the undecorated window, since the flatpak's own entry runs plain `flatpak run com.spotify.Client` and lands on Wayland. Check the resolved entry with:
+
+```bash
+python3 -c 'from gi.repository import Gio; print(Gio.DesktopAppInfo.new("com.spotify.Client.desktop").get_commandline())'
+```
+
+Not tracked: `~/.var/app/com.spotify.Client/config/spotify/prefs` — it mixes window geometry with `autologin.blob`/`autologin.saved_credentials`.
+
 ## GNOME settings (Debian/Ubuntu)
 
 Because GNOME settings are stored in a binary database (`dconf`) under `~/.config/dconf/user`, they cannot be symlinked directly via Stow. `gnome.sh` syncs them as a plain-text dump:
