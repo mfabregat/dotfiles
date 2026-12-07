@@ -4,25 +4,97 @@ This repository contains my personal dotfiles and configuration files for variou
 
 ## Installation
 
-The only dependencies are `git` and `stow`. You can install them using your package manager. For example, on Ubuntu, you can run:
+`./install.sh` turns a fresh Debian 13 (trixie) GNOME install into this setup. It is convergent: every step checks the current state first, so a second run is nearly a no-op.
+
+Ubuntu is supported on a best-effort basis: the vendor repository paths and suites are derived from `/etc/os-release` (tested against Ubuntu 24.04/26.04 package indexes), but only Debian 13 has been run end to end.
+
+### Quick start
 
 ```bash
-sudo apt update
-sudo apt install git stow
+sudo apt update && sudo apt install -y git
+git clone https://github.com/mfabregat/dotfiles ~/dotfiles
+cd ~/dotfiles
+./install.sh --dry-run    # print every step first
+./install.sh
 ```
+
+The account running it must be in the `sudo` group. The script asks for the sudo password once and refreshes it between modules. If it stops, fix the problem and re-run with `--only <module>`.
+
+Nothing secret is written into this repo: API keys stay in `~/.pi/agent/auth.json`, SSH keys in `~/.ssh`, and the installer only lists the login steps it cannot do for you (see the checklist at the end).
+
+### Flags
+
+| Flag | Effect |
+|---|---|
+| `-n`, `--dry-run` | Print commands, change nothing |
+| `--only LIST` | Run only these modules (comma separated) |
+| `--skip LIST` | Skip these modules (comma separated) |
+| `-l`, `--list` | List modules |
+| `-h`, `--help` | Usage |
+
+### Modules
+
+Run in this order; `--only`/`--skip` take the names in the first column.
+
+| Module | What it does |
+|---|---|
+| `upgrade` | `apt-get update` + `full-upgrade` |
+| `base` | curl/git/stow/flatpak/jq/rg/fd/unzip/dconf-cli/btop/tmux, the `fdfind` → `fd` link, `es_ES.UTF-8` + `LC_MESSAGES=en_US.UTF-8` |
+| `fonts` | JetBrainsMono and Noto Nerd Fonts into `~/.local/share/fonts` |
+| `vscode` | VS Code from Microsoft's apt repo (deb822) |
+| `helium` | Helium Browser from `pkg.helium.computer` (deb822) |
+| `ghostty` | Ghostty from the ghostty-ubuntu `.deb` build for this release |
+| `tailscale` | Tailscale from `pkgs.tailscale.com` (systemd service, no login) |
+| `docker` | Docker CE from Docker's apt repo, `docker` group, plus the NVIDIA container runtime when a GPU is present |
+| `nvidia` | NVIDIA 595 from NVIDIA's CUDA repo; **skipped automatically when `lspci` shows no NVIDIA GPU** |
+| `flatpak` | Flathub remote + every app in `flatpak-apps.txt` (system-wide) |
+| `dotfiles` | `stow --restow` for every package except `helium` |
+| `agents` | pi, herdr, `herdr integration install pi`, the Auto Title plugin |
+| `gnome_desktop` | extensions from `gnome-extensions.txt`, then `./gnome.sh load` |
+| `verify` | Checks the results and prints the manual checklist |
+
+### Linting
+
+```bash
+docker run --rm -v "$PWD":/mnt -w /mnt koalaman/shellcheck:stable \
+  -x install.sh install/*.sh gnome.sh
+```
+
+### Re-runs and conflicts
+
+- Packages are installed only when `dpkg` says they are missing; apt sources are rewritten only when their content differs, and the old `.list` variants are removed once the deb822 `.sources` file exists.
+- `stow --restow` is used, so links are refreshed rather than recreated. If a real (non-symlink) file is in the way, it is moved to `~/.dotfiles-backup-<timestamp>/`; a file that is byte-identical to the repo copy is simply replaced with a link.
+- The run stops at the first failed module and tells you how to resume:
+
+```bash
+./install.sh --list
+./install.sh --only dotfiles
+```
+
+### Details worth knowing
+
+- `upgrade` runs a full upgrade first, so third-party packages are built against current libraries. Kernel upgrades may require a reboot (the checklist says so).
+- Locale is configurable without editing the script: `DOTFILES_LOCALE_LANG=en_GB.UTF-8 ./install.sh --only base`. It uses `/etc/locale.gen` + `locale-gen` + `localectl`, never the interactive `dpkg-reconfigure`.
+- `fonts` accepts `DOTFILES_NERD_FONTS="JetBrainsMono"` to skip the (large) Noto download. Fonts that are already in `~/.local/share/fonts` are adopted instead of downloaded again.
+- `docker` adds you to the `docker` group; the group only applies after a new login. With an NVIDIA GPU it also installs `nvidia-container-toolkit` and runs `nvidia-ctk runtime configure --runtime=docker` (it merges `/etc/docker/daemon.json` and restarts the daemon).
+- `nvidia` installs the CUDA keyring, the pinning package for branch 595, and `nvidia-open` (open kernel modules, correct for Turing and newer). Secure Boot MOK enrollment and the reboot stay manual. `/etc/modprobe.d/nvidia-open.conf` is written only when absent (suspend/VRAM tuning used on this machine).
+- `flatpak` installs system-wide (`sudo flatpak install --system`), so the apps are available to every user; the Spotify X11 override is a user override and comes from the `spotify` stow package.
+- `agents` downloads the pi/herdr installers and runs them locally (never `curl | sh`), with `setsid` so pi's installer does not stop to offer its TUI. `herdr integration install pi` writes into `~/.pi/agent/extensions`, which is a symlink into this repo — that file is tracked on purpose (see the Herdr section).
+- `gnome_desktop` needs a running GNOME session for `dconf load`; over SSH it is skipped with a warning and the checklist reminds you to run `./gnome.sh load` later. The `version_tag` pins in `gnome-extensions.txt` are for GNOME 48 (Debian 13); re-pin them for another GNOME release.
+- `verify` exits non-zero only for things the installer was supposed to do. Logins, reboots, Secure Boot, `/etc/fstab` disks, monitor layout, and browser/flatpak accounts are printed as a manual checklist.
 
 ## Usage
 
-To install the dotfiles, clone this repository and use `stow` to create symlinks in your home directory:
+For a single package, use `stow` directly:
 
 ```bash
-cd ~
-git clone https://github.com/mfabregat/dotfiles
 cd ~/dotfiles
-stow package
+stow package            # link ~/.config/package -> ~/dotfiles/package/.config/package
+stow -D package         # remove the links
+stow -R package         # restow (refresh links)
 ```
 
-`install.sh` is the full crib sheet for a fresh Debian/Ubuntu machine: packages, flatpaks (from `flatpak-apps.txt`), the Docker NVIDIA runtime, and a `stow` call for every package except `helium` (see below).
+`helium` is not stowed (see below); `install.sh` skips it.
 
 ## Adding a new config
 

@@ -1,91 +1,275 @@
-# su -
-# apt install sudo
-# usermod -aG sudo marc
-# newgrp
+#!/usr/bin/env bash
+#
+# Convergent installer for this dotfiles repo.
+#
+# Safe to re-run: every module checks for the desired state first. Optional
+# pieces can be skipped; a run that only touches one topic is possible with
+# --only. See ./install.sh --help.
+#
+# Usage:
+#   cd ~/dotfiles && ./install.sh
+#   ./install.sh --dry-run
+#   ./install.sh --only base,dotfiles
+#   ./install.sh --skip nvidia,flatpak
+#
+set -euo pipefail
+# The ERR trap has to fire inside module functions too.
+set -o errtrace
 
-sudo dpkg-reconfigure locales
-sudo update-locale LANG=es_ES.UTF-8 LC_MESSAGES=en_US.UTF-8
+DOTFILES_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+export DOTFILES_DIR
+DRY_RUN=0
+export DRY_RUN
 
-sudo apt-get update && sudo apt-get upgrade
-sudo apt install curl git stow flatpak wl-clipboard ripgrep fd-find unzip
-# Debian ships fd as fdfind
-mkdir -p ~/.local/bin && ln -sf "$(command -v fdfind)" ~/.local/bin/fd
+# Instead of asking the user to re-login before the installer works, put the
+# locations used by pi/herdr on PATH for this process.
+PATH="$HOME/.local/bin:$HOME/.pi/agent/bin:$PATH"
+export PATH
 
-cd ~ && git clone https://github.com/mfabregat/dotfiles -b debian && cd dotfiles
-stow bash
+# shellcheck source=install/lib.sh
+. "$DOTFILES_DIR/install/lib.sh"
 
-/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/mkasberg/ghostty-ubuntu/HEAD/install.sh)"
-cd ~/dotfiles && stow ghostty
+MODULES=(
+    upgrade
+    base
+    fonts
+    vscode
+    helium
+    ghostty
+    tailscale
+    docker
+    nvidia
+    flatpak
+    dotfiles
+    agents
+    gnome_desktop
+    verify
+)
 
-# Helium Browser
-curl -fsSL https://raw.githubusercontent.com/imputnet/helium-linux/main/pubkey.asc | sudo gpg --dearmor -o /usr/share/keyrings/helium.gpg
-echo "deb [signed-by=/usr/share/keyrings/helium.gpg] https://pkg.helium.computer/deb stable main" | sudo tee /etc/apt/sources.list.d/helium.list
-sudo apt update && sudo apt install helium-bin
-
-# Default browser, video player and terminal (~/.config/mimeapps.list, xdg-terminals.list)
-cd ~/dotfiles && stow xdg
-
-# Follow https://wiki.debian.org/NvidiaGraphicsDrivers
-
-# Download latest .deb from https://code.visualstudio.com/
-sudo apt install ./code*.deb
-cd ~/dotfiles && stow code
-
-flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-grep -vE '^\s*(#|$)' ~/dotfiles/flatpak-apps.txt | xargs flatpak install -y flathub
-# Per-app flatpak override: force X11, which also drops the titlebar (see README)
-cd ~/dotfiles && stow spotify
-
-# GNOME extensions (gnome-extensions.txt), before the dconf load: `gnome.sh`
-# filters enabled-extensions down to what is installed. Unzipped by hand because
-# `gnome-extensions install` rejects ego zips ("Can't recursively copy directory").
-while read -r uuid tag; do
-    case "$uuid" in ''|\#*) continue ;; esac
-    dest="$HOME/.local/share/gnome-shell/extensions/$uuid"
-    tmp=$(mktemp -d)
-    curl -fsSL -o "$tmp/ext.zip" "https://extensions.gnome.org/download-extension/$uuid.shell-extension.zip?version_tag=$tag"
-    rm -rf "$dest" && mkdir -p "$dest" && unzip -q "$tmp/ext.zip" -d "$dest" && rm -rf "$tmp"
-done < ~/dotfiles/gnome-extensions.txt
-
-# Wallpaper plus the dconf dump (which re-enables the extensions above).
-# Extension and shell-theme changes need a logout.
-cd ~/dotfiles && stow gnome
-./gnome.sh load
-
-# Install Pi
-curl -fsSL https://pi.dev/install.sh | sh
-cd ~/dotfiles && stow pi
-
-# Install Herdr (terminal workspace manager for agents)
-curl -fsSL https://herdr.dev/install.sh | sh
-cd ~/dotfiles && stow herdr
-# Writes ~/.pi/agent/extensions/herdr-agent-state.ts (a symlink target in ~/dotfiles/pi)
-herdr integration install pi
-
-ssh-keygen -t ed25519 -C "olorin"
-# Identity + init.defaultBranch; stow instead of `git config --global` so the
-# symlink survives (git would rewrite ~/.gitconfig and break the link)
-cd ~/dotfiles && stow git
-
-# Install docker
-wget -q -O - https://get.docker.com | sudo bash
-sudo usermod -aG docker $USER
-
-# NVIDIA container runtime, so `--runtime=nvidia` containers work
-curl -fsSL https://nvidia.github.io/libnvidia-container/gpgkey | sudo gpg --dearmor -o /usr/share/keyrings/nvidia-container-toolkit-keyring.gpg
-curl -s -L https://nvidia.github.io/libnvidia-container/stable/deb/nvidia-container-toolkit.list | sed 's#deb https://#deb [signed-by=/usr/share/keyrings/nvidia-container-toolkit-keyring.gpg] https://#g' | sudo tee /etc/apt/sources.list.d/nvidia-container-toolkit.list
-sudo apt update && sudo apt install -y nvidia-container-toolkit
-sudo tee /etc/docker/daemon.json >/dev/null <<'EOF'
-{
-  "runtimes": {
-    "nvidia": {
-      "args": [],
-      "path": "nvidia-container-runtime"
-    }
-  }
+module_description() {
+    case "$1" in
+    upgrade) printf 'apt-get update + full-upgrade' ;;
+    base) printf 'base packages, fd alias, locales' ;;
+    fonts) printf 'JetBrainsMono/Noto Nerd Fonts' ;;
+    vscode) printf 'VS Code apt repository' ;;
+    helium) printf 'Helium Browser apt repository' ;;
+    ghostty) printf 'Ghostty terminal (.deb build)' ;;
+    tailscale) printf 'Tailscale apt repository' ;;
+    docker) printf 'Docker CE + NVIDIA container runtime' ;;
+    nvidia) printf 'NVIDIA driver 595 (skipped without an NVIDIA GPU)' ;;
+    flatpak) printf 'Flatpak, Flathub, flatpak-apps.txt' ;;
+    dotfiles) printf 'stow every package' ;;
+    agents) printf 'pi, herdr, herdr.pi integration' ;;
+    gnome_desktop) printf 'GNOME extensions (gnome-extensions.txt) + dconf load' ;;
+    verify) printf 'final checks and the manual checklist' ;;
+    *) printf 'unknown module' ;;
+    esac
 }
-EOF
-sudo systemctl restart docker
 
-# To activate in current session
-newgrp docker
+usage() {
+    cat <<EOF
+Usage: ./install.sh [options]
+
+Options:
+  -n, --dry-run     Print what would run; make no changes
+  --only LIST       Run only these modules (comma separated)
+  --skip LIST       Skip these modules (comma separated)
+  -l, --list        List modules and exit
+  -h, --help        Show this help
+
+Modules (in run order):
+EOF
+    local m
+    for m in "${MODULES[@]}"; do
+        printf '  %-14s %s\n' "$m" "$(module_description "$m")"
+    done
+    cat <<EOF
+
+Examples:
+  ./install.sh --dry-run
+  ./install.sh --skip nvidia
+  ./install.sh --only base,dotfiles,gnome_desktop
+EOF
+}
+
+module_exists() {
+    local m
+    for m in "${MODULES[@]}"; do
+        if [ "$m" = "$1" ]; then
+            return 0
+        fi
+    done
+    return 1
+}
+
+# Split a comma separated list into the global array NAMES.
+split_list() {
+    local list=$1 name
+    local IFS=','
+    for name in $list; do
+        if [ -n "$name" ]; then
+            NAMES+=("$name")
+        fi
+    done
+}
+
+ONLY=()
+SKIP=()
+NAMES=()
+m=
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+    -n | --dry-run)
+        DRY_RUN=1
+        ;;
+    --only)
+        [ "$#" -ge 2 ] || die "--only needs a value"
+        split_list "$2"
+        [ "${#NAMES[@]}" -gt 0 ] || die "--only needs at least one module"
+        ONLY+=("${NAMES[@]}")
+        NAMES=()
+        shift
+        ;;
+    --only=*)
+        split_list "${1#*=}"
+        [ "${#NAMES[@]}" -gt 0 ] || die "--only needs at least one module"
+        ONLY+=("${NAMES[@]}")
+        NAMES=()
+        ;;
+    --skip)
+        [ "$#" -ge 2 ] || die "--skip needs a value"
+        split_list "$2"
+        [ "${#NAMES[@]}" -gt 0 ] || die "--skip needs at least one module"
+        SKIP+=("${NAMES[@]}")
+        NAMES=()
+        shift
+        ;;
+    --skip=*)
+        split_list "${1#*=}"
+        [ "${#NAMES[@]}" -gt 0 ] || die "--skip needs at least one module"
+        SKIP+=("${NAMES[@]}")
+        NAMES=()
+        ;;
+    -l | --list)
+        printf 'Available modules:\n'
+        for m in "${MODULES[@]}"; do
+            printf '  %-14s %s\n' "$m" "$(module_description "$m")"
+        done
+        exit 0
+        ;;
+    -h | --help)
+        usage
+        exit 0
+        ;;
+    *)
+        usage >&2
+        die "unknown argument: $1"
+        ;;
+    esac
+    shift
+done
+
+# Validate the requested modules before doing anything else.
+for name in "${ONLY[@]}" "${SKIP[@]}"; do
+    if ! module_exists "$name"; then
+        die "unknown module: $name (see --list)"
+    fi
+done
+
+SELECTED=()
+if [ "${#ONLY[@]}" -gt 0 ]; then
+    SELECTED=("${ONLY[@]}")
+else
+    SELECTED=("${MODULES[@]}")
+fi
+
+# Apply --skip on top of the selection.
+if [ "${#SKIP[@]}" -gt 0 ]; then
+    filtered=()
+    keep=1
+    for m in "${SELECTED[@]}"; do
+        keep=1
+        for s in "${SKIP[@]}"; do
+            if [ "$m" = "$s" ]; then
+                keep=0
+            fi
+        done
+        if [ "$keep" = 1 ]; then
+            filtered+=("$m")
+        fi
+    done
+    SELECTED=("${filtered[@]}")
+fi
+
+if [ "${#SELECTED[@]}" -eq 0 ]; then
+    die "nothing to do: every module was skipped"
+fi
+
+CURRENT_MODULE=setup
+on_error() {
+    local status=$1
+    printf '\nerror: module %s failed (exit %s)\n' "$CURRENT_MODULE" "$status" >&2
+    printf 'Fix the step above, then re-run: ./install.sh --only %s\n' \
+        "$CURRENT_MODULE" >&2
+}
+trap 'on_error "$?"' ERR
+
+WORK_DIR=$(mktemp -d) || die "could not create a temporary directory"
+cleanup() { rm -rf -- "$WORK_DIR"; }
+trap cleanup EXIT
+
+for f in "$DOTFILES_DIR"/install/*.sh; do
+    if [ "$(basename -- "$f")" = "lib.sh" ]; then
+        continue
+    fi
+    # shellcheck source=/dev/null
+    . "$f"
+done
+
+detect_distro
+
+printf 'dotfiles installer\n'
+printf '  distro:  %s (%s)\n' "$DISTRO_PRETTY" "$DISTRO_ARCH"
+printf '  repo:    %s\n' "$DOTFILES_DIR"
+printf '  modules: %s\n' "${SELECTED[*]}"
+if [ "$DRY_RUN" = 1 ]; then
+    printf '  mode:    dry run, no changes are made\n'
+fi
+
+# Installing dotfiles into /root by accident is never what we want; the script
+# calls sudo itself for the system changes.
+if [ "$(id -u)" -eq 0 ] && [ "${HOME:-}" = /root ]; then
+    die "run this as your user account, not as root (the script calls sudo when needed)"
+fi
+
+if [ "$DRY_RUN" = 0 ] && [ "$(id -u)" -ne 0 ]; then
+    if ! have sudo; then
+        die "sudo is not installed. As root, run:
+  apt-get install -y sudo && usermod -aG sudo $USER
+then log out and back in, and re-run this script."
+    fi
+    if ! sudo -v; then
+        die "sudo authentication failed. If $USER is not a sudoer, as root run:
+  apt-get install -y sudo && usermod -aG sudo $USER
+then log out and back in, and re-run this script."
+    fi
+fi
+
+for m in "${SELECTED[@]}"; do
+    CURRENT_MODULE=$m
+    log "[$m] $(module_description "$m")"
+    if ! declare -F "module_$m" >/dev/null; then
+        die "install/$m.sh does not define module_$m()"
+    fi
+    "module_$m"
+    # Modules can take a while (full-upgrade, drivers); refresh the sudo
+    # timestamp so the next one does not stop on a password prompt.
+    if [ "$DRY_RUN" = 0 ] && [ "$(id -u)" -ne 0 ]; then
+        sudo -n true 2>/dev/null || sudo -v
+    fi
+done
+
+printf '\nDone. Modules that ran: %s\n' "${SELECTED[*]}"
+if [ "$DRY_RUN" = 1 ]; then
+    printf 'That was a dry run: nothing was changed.\n'
+fi
