@@ -112,7 +112,7 @@ check_flatpak_apps() {
         verify_miss "flatpak is missing (module flatpak)"
         return 0
     fi
-    [ -f "$DOTFILES_DIR/flatpak-apps.txt" ] || return 0
+    [ -f "$DOTFILES_DIR/install/flatpak-apps.txt" ] || return 0
 
     log "checking flatpaks"
     local app
@@ -122,7 +122,7 @@ check_flatpak_apps() {
         else
             verify_miss "flatpak $app is not installed"
         fi
-    done < <(grep -vE '^[[:space:]]*(#|$)' "$DOTFILES_DIR/flatpak-apps.txt")
+    done < <(grep -vE '^[[:space:]]*(#|$)' "$DOTFILES_DIR/install/flatpak-apps.txt")
 }
 
 check_docker_group() {
@@ -149,7 +149,7 @@ check_gnome_extensions() {
     if ! module_selected gnome_desktop; then
         return 0
     fi
-    [ -f "$DOTFILES_DIR/gnome-extensions.txt" ] || return 0
+    [ -f "$DOTFILES_DIR/install/gnome-extensions.txt" ] || return 0
 
     log "checking GNOME extensions"
     local uuid
@@ -162,7 +162,7 @@ check_gnome_extensions() {
         else
             verify_miss "extension $uuid is not installed"
         fi
-    done <"$DOTFILES_DIR/gnome-extensions.txt"
+    done <"$DOTFILES_DIR/install/gnome-extensions.txt"
 }
 
 check_nvidia_driver() {

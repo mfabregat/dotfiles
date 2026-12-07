@@ -47,10 +47,10 @@ Run in this order; `--only`/`--skip` take the names in the first column.
 | `tailscale` | Tailscale from `pkgs.tailscale.com` (systemd service, no login) |
 | `docker` | Docker CE from Docker's apt repo, `docker` group, plus the NVIDIA container runtime when a GPU is present |
 | `nvidia` | NVIDIA 595 from NVIDIA's CUDA repo; **skipped automatically when `lspci` shows no NVIDIA GPU** |
-| `flatpak` | Flathub remote + every app in `flatpak-apps.txt` (system-wide) |
+| `flatpak` | Flathub remote + every app in `install/flatpak-apps.txt` (system-wide) |
 | `dotfiles` | `stow --restow` for every package except `helium` |
 | `agents` | pi, herdr, `herdr integration install pi`, the Auto Title plugin |
-| `gnome_desktop` | extensions from `gnome-extensions.txt`, then `./gnome.sh load` |
+| `gnome_desktop` | extensions from `install/gnome-extensions.txt`, then `./gnome.sh load` |
 | `verify` | Checks the results and prints the manual checklist |
 
 ### Linting
@@ -80,7 +80,7 @@ docker run --rm -v "$PWD":/mnt -w /mnt koalaman/shellcheck:stable \
 - `nvidia` installs the CUDA keyring, the pinning package for branch 595, and `nvidia-open` (open kernel modules, correct for Turing and newer). Secure Boot MOK enrollment and the reboot stay manual. `/etc/modprobe.d/nvidia-open.conf` is written only when absent (suspend/VRAM tuning used on this machine).
 - `flatpak` installs system-wide (`sudo flatpak install --system`), so the apps are available to every user; the Spotify X11 override is a user override and comes from the `spotify` stow package.
 - `agents` downloads the pi/herdr installers and runs them locally (never `curl | sh`), with `setsid` so pi's installer does not stop to offer its TUI. `herdr integration install pi` writes into `~/.pi/agent/extensions`, which is a symlink into this repo — that file is tracked on purpose (see the Herdr section).
-- `gnome_desktop` needs a running GNOME session for `dconf load`; over SSH it is skipped with a warning and the checklist reminds you to run `./gnome.sh load` later. The `version_tag` pins in `gnome-extensions.txt` are for GNOME 48 (Debian 13); re-pin them for another GNOME release.
+- `gnome_desktop` needs a running GNOME session for `dconf load`; over SSH it is skipped with a warning and the checklist reminds you to run `./gnome.sh load` later. The `version_tag` pins in `install/gnome-extensions.txt` are for GNOME 48 (Debian 13); re-pin them for another GNOME release.
 - `verify` exits non-zero only for things the installer was supposed to do. Logins, reboots, Secure Boot, `/etc/fstab` disks, monitor layout, and browser/flatpak accounts are printed as a manual checklist.
 
 ## Usage
@@ -240,14 +240,14 @@ Because GNOME settings are stored in a binary database (`dconf`) under `~/.confi
 
 ### Extensions
 
-`gnome-extensions.txt` pins the extensions this machine loads, by `uuid` and extensions.gnome.org's immutable `version_tag`:
+`install/gnome-extensions.txt` pins the extensions this machine loads, by `uuid` and extensions.gnome.org's immutable `version_tag`:
 
 | Extension | Purpose |
 |---|---|
 | `appindicatorsupport@rgcjonas.gmail.com` | system tray (StatusNotifierItem); on this machine only Spotify publishes one |
 | `mediacontrols@cliffniff.github.com` | MPRIS media-player controls in the panel |
 
-`install.sh` downloads each zip and unzips it into `~/.local/share/gnome-shell/extensions/<uuid>`, which has to happen before `./gnome.sh load` because `gnome.sh save` filters `enabled-extensions` down to what is installed. Their own settings are already part of the dump (`[shell/extensions/appindicator]`, `[shell/extensions/mediacontrols]`). `gnome-extensions install` is deliberately not used: it rejects ego zips with “Can’t recursively copy directory”. To re-pin after an update, use the `curl … | jq -r .download_url` line at the top of `gnome-extensions.txt`.
+`install.sh` downloads each zip and unzips it into `~/.local/share/gnome-shell/extensions/<uuid>`, which has to happen before `./gnome.sh load` because `gnome.sh save` filters `enabled-extensions` down to what is installed. Their own settings are already part of the dump (`[shell/extensions/appindicator]`, `[shell/extensions/mediacontrols]`). `gnome-extensions install` is deliberately not used: it rejects ego zips with “Can’t recursively copy directory”. To re-pin after an update, use the `curl … | jq -r .download_url` line at the top of `install/gnome-extensions.txt`.
 
 The wallpaper itself is a normal file and *is* stowed: the dump points `picture-uri` at `file:///home/marc/.config/background`, so the `gnome` package links `gnome/.config/background` from this repo. `gnome/.stow-local-ignore` keeps the dconf dump out of the link set (it is metadata for `gnome.sh`). Changing the wallpaper through Settings may rewrite that file and replace the symlink; move the new image over the repo copy and re-run `stow gnome` if it does.
 

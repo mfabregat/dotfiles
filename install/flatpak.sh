@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 #
 # Module: flatpak
-# Flathub plus the apps listed in flatpak-apps.txt. Installed system-wide so
+# Flathub plus the apps listed in install/flatpak-apps.txt. Installed system-wide so
 # the list works for every user; the per-app override for Spotify is a user
 # override and is stowed separately (package: spotify).
 
-FLATPAK_APPS_FILE=$DOTFILES_DIR/flatpak-apps.txt
+FLATPAK_APPS_FILE=$DOTFILES_DIR/install/flatpak-apps.txt
 
 module_flatpak() {
     apt_install flatpak

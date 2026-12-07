@@ -57,10 +57,10 @@ module_description() {
     tailscale) printf 'Tailscale apt repository' ;;
     docker) printf 'Docker CE + NVIDIA container runtime' ;;
     nvidia) printf 'NVIDIA driver 595 (skipped without an NVIDIA GPU)' ;;
-    flatpak) printf 'Flatpak, Flathub, flatpak-apps.txt' ;;
+    flatpak) printf 'Flatpak, Flathub, install/flatpak-apps.txt' ;;
     dotfiles) printf 'stow every package' ;;
     agents) printf 'pi, herdr, herdr.pi integration' ;;
-    gnome_desktop) printf 'GNOME extensions (gnome-extensions.txt) + dconf load' ;;
+    gnome_desktop) printf 'GNOME extensions (install/gnome-extensions.txt) + dconf load' ;;
     verify) printf 'final checks and the manual checklist' ;;
     *) printf 'unknown module' ;;
     esac

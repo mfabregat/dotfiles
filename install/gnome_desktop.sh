@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 #
 # Module: gnome_desktop
-# GNOME Shell extensions pinned in gnome-extensions.txt, then the dconf dump
+# GNOME Shell extensions pinned in install/gnome-extensions.txt, then the dconf dump
 # applied with ./gnome.sh load (which backs up the live settings first).
 #
 # Extensions have to exist before the load, because gnome.sh filters
 # enabled-extensions down to what is installed on this machine.
 
 GNOME_EXT_DIR=$HOME/.local/share/gnome-shell/extensions
-GNOME_EXT_FILE=$DOTFILES_DIR/gnome-extensions.txt
+GNOME_EXT_FILE=$DOTFILES_DIR/install/gnome-extensions.txt
 
 module_gnome_desktop() {
     apt_install unzip dconf-cli
@@ -25,7 +25,7 @@ install_gnome_extensions() {
         '' | '#'*) continue ;;
         esac
         if [ -z "$tag" ]; then
-            warn "gnome-extensions.txt: no version_tag for $uuid"
+            warn "install/gnome-extensions.txt: no version_tag for $uuid"
             continue
         fi
 
