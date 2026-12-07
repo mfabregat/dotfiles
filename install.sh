@@ -7,7 +7,7 @@ sudo dpkg-reconfigure locales
 sudo update-locale LANG=es_ES.UTF-8 LC_MESSAGES=en_US.UTF-8
 
 sudo apt-get update && sudo apt-get upgrade
-sudo apt install curl git stow flatpak wl-clipboard ripgrep fd-find
+sudo apt install curl git stow flatpak wl-clipboard ripgrep fd-find unzip
 # Debian ships fd as fdfind
 mkdir -p ~/.local/bin && ln -sf "$(command -v fdfind)" ~/.local/bin/fd
 
@@ -36,9 +36,19 @@ grep -vE '^\s*(#|$)' ~/dotfiles/flatpak-apps.txt | xargs flatpak install -y flat
 # Per-app flatpak override: force X11, which also drops the titlebar (see README)
 cd ~/dotfiles && stow spotify
 
-# Wallpaper plus the dconf dump. Install the extensions from
-# extensions.gnome.org first (ExtensionManager is in flatpak-apps.txt), or
-# `gnome.sh load` filters their names out of enabled-extensions.
+# GNOME extensions (gnome-extensions.txt), before the dconf load: `gnome.sh`
+# filters enabled-extensions down to what is installed. Unzipped by hand because
+# `gnome-extensions install` rejects ego zips ("Can't recursively copy directory").
+while read -r uuid tag; do
+    case "$uuid" in ''|\#*) continue ;; esac
+    dest="$HOME/.local/share/gnome-shell/extensions/$uuid"
+    tmp=$(mktemp -d)
+    curl -fsSL -o "$tmp/ext.zip" "https://extensions.gnome.org/download-extension/$uuid.shell-extension.zip?version_tag=$tag"
+    rm -rf "$dest" && mkdir -p "$dest" && unzip -q "$tmp/ext.zip" -d "$dest" && rm -rf "$tmp"
+done < ~/dotfiles/gnome-extensions.txt
+
+# Wallpaper plus the dconf dump (which re-enables the extensions above).
+# Extension and shell-theme changes need a logout.
 cd ~/dotfiles && stow gnome
 ./gnome.sh load
 

@@ -92,6 +92,13 @@ Herdr is the terminal workspace manager that the Pi integration reports agent st
 
 Deliberately **not** tracked: `session.json` and `session-snapshots/` (live workspaces and panes), `*.log`, the `herdr*.sock` sockets, `plugins/` and `plugins.json` (20+ MB GitHub checkouts keyed by absolute machine paths), and `config.toml.bak*`. See `herdr/.gitignore`.
 
+Changing a setting from Herdr's own UI rewrites `config.toml` through a temp file, which replaces the stow symlink with a regular file. When that happens `ls -l ~/.config/herdr/config.toml` shows a plain file and the repo copy goes stale (this already happened once: `delivery` was `herdr` in the repo while the live file had moved on to `terminal`). Sync it back with:
+
+```bash
+cp ~/.config/herdr/config.toml ~/dotfiles/herdr/.config/herdr/config.toml
+rm ~/.config/herdr/config.toml && cd ~/dotfiles && stow herdr
+```
+
 ### Restoring Herdr on a new machine
 
 ```bash
@@ -158,6 +165,17 @@ Because GNOME settings are stored in a binary database (`dconf`) under `~/.confi
 ```
 
 `save` filters enabled/disabled extension lists down to the extensions installed on the current machine, so an Ubuntu config does not try to load Ubuntu-only extensions on Debian. Use `./gnome.sh save --raw` to keep the exact list. Extension and shell-theme changes may need a logout to take effect.
+
+### Extensions
+
+`gnome-extensions.txt` pins the extensions this machine loads, by `uuid` and extensions.gnome.org's immutable `version_tag`:
+
+| Extension | Purpose |
+|---|---|
+| `appindicatorsupport@rgcjonas.gmail.com` | system tray (StatusNotifierItem); on this machine only Spotify publishes one |
+| `mediacontrols@cliffniff.github.com` | MPRIS media-player controls in the panel |
+
+`install.sh` downloads each zip and unzips it into `~/.local/share/gnome-shell/extensions/<uuid>`, which has to happen before `./gnome.sh load` because `gnome.sh save` filters `enabled-extensions` down to what is installed. Their own settings are already part of the dump (`[shell/extensions/appindicator]`, `[shell/extensions/mediacontrols]`). `gnome-extensions install` is deliberately not used: it rejects ego zips with “Can’t recursively copy directory”. To re-pin after an update, use the `curl … | jq -r .download_url` line at the top of `gnome-extensions.txt`.
 
 The wallpaper itself is a normal file and *is* stowed: the dump points `picture-uri` at `file:///home/marc/.config/background`, so the `gnome` package links `gnome/.config/background` from this repo. `gnome/.stow-local-ignore` keeps the dconf dump out of the link set (it is metadata for `gnome.sh`). Changing the wallpaper through Settings may rewrite that file and replace the symlink; move the new image over the repo copy and re-run `stow gnome` if it does.
 
