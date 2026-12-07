@@ -22,3 +22,4 @@ module_ssh() {
     run ssh-keygen -t ed25519 -N "" -C "$(hostname)" -f "$SSH_KEY"
     info "created $SSH_KEY.pub"
 }
+ 

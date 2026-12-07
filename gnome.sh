@@ -117,6 +117,16 @@ dump_live() {
     fi
 }
 
+# dconf values cannot interpolate $HOME, and this repo is shared between
+# machines with different usernames: rewrite home-directory prefixes from the
+# machine that saved the dump to this machine's $HOME before diffing/applying.
+normalize_home_paths() {
+    local escaped=${HOME//\\/\\\\}
+    escaped=${escaped//&/\\&}
+    escaped=${escaped//|/\\|}
+    sed -E "s|/home/[A-Za-z0-9._-]+|$escaped|g"
+}
+
 save_settings() {
     local file="$1" mode="$2" tmp
     require_dconf
@@ -171,19 +181,21 @@ prune_backups() {
 }
 
 diff_settings() {
-    local file="$1" tmp
+    local file="$1" tmp tmp_saved
     require_dconf
     [ -f "$file" ] || die "settings file not found: $file"
     [ -s "$file" ] || die "settings file is empty: $file"
 
     tmp="$(mktemp)"
-    trap 'rm -f -- "${tmp:-}"' EXIT
+    tmp_saved="$(mktemp)"
+    trap 'rm -f -- "${tmp:-}" "${tmp_saved:-}"' EXIT
     dump_live portable > "$tmp"
+    normalize_home_paths < "$file" > "$tmp_saved"
 
-    if diff -u --label "saved ($file)" --label "live ($DCONF_PATH)" "$file" "$tmp"; then
+    if diff -u --label "saved ($file)" --label "live ($DCONF_PATH)" "$tmp_saved" "$tmp"; then
         log "No differences."
     fi
-    rm -f -- "$tmp"
+    rm -f -- "$tmp" "$tmp_saved"
     trap - EXIT
 }
 
@@ -232,7 +244,7 @@ load_settings() {
         log "Backup: $backup"
     fi
 
-    if ! dconf load "$DCONF_PATH" < "$file"; then
+    if ! normalize_home_paths < "$file" | dconf load "$DCONF_PATH"; then
         if [ -n "$backup" ]; then
             die "dconf load failed; restore with: $PROG load $backup"
         fi
