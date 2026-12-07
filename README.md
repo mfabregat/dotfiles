@@ -80,6 +80,32 @@ If you ever want the credential *wiring* backed up (for example with many provid
 
 That file is still not committed as a symlink target — commit a template instead, so an OAuth `/login` never writes a live token into this public repo.
 
+## Herdr
+
+Herdr is the terminal workspace manager that the Pi integration reports agent state to. The `herdr` package stows a single file:
+
+| Path | Notes |
+|---|---|
+| `.config/herdr/config.toml` | Theme (`gruvbox`), `status_indicators = "symbols"`, system toast delivery. |
+
+Deliberately **not** tracked: `session.json` and `session-snapshots/` (live workspaces and panes), `*.log`, the `herdr*.sock` sockets, `plugins/` and `plugins.json` (20+ MB GitHub checkouts keyed by absolute machine paths), and `config.toml.bak*`. See `herdr/.gitignore`.
+
+### Restoring Herdr on a new machine
+
+```bash
+curl -fsSL https://herdr.dev/install.sh | sh
+cd ~/dotfiles && stow herdr
+herdr integration install pi
+```
+
+`herdr integration install pi` writes `~/.pi/agent/extensions/herdr-agent-state.ts`. That directory is a symlink into this repo, so the generated file lands in `pi/.pi/agent/extensions/` and is tracked on purpose: `herdr integration status` reports the installed version, and a Herdr upgrade shows up as a reviewable diff. Don't hand-edit it — the file is overwritten on reinstall/update; put custom behaviour in a separate extension instead.
+
+Plugins are not captured by `config.toml`. The only one installed here is Auto Title:
+
+```bash
+herdr plugin install kryptamine/herdr-auto-title --ref stable
+```
+
 ## GNOME settings (Debian/Ubuntu)
 
 Because GNOME settings are stored in a binary database (`dconf`) under `~/.config/dconf/user`, they cannot be symlinked directly via Stow. `gnome.sh` syncs them as a plain-text dump:

@@ -32,6 +32,12 @@ flatpak install flathub com.spotify.Client
 curl -fsSL https://pi.dev/install.sh | sh
 cd ~/dotfiles && stow pi
 
+# Install Herdr (terminal workspace manager for agents)
+curl -fsSL https://herdr.dev/install.sh | sh
+cd ~/dotfiles && stow herdr
+# Writes ~/.pi/agent/extensions/herdr-agent-state.ts (a symlink target in ~/dotfiles/pi)
+herdr integration install pi
+
 ssh-keygen -t ed25519 -C "olorin"
 git config --global user.name "Marc Fabregat"
 git config --global user.email "marcfj98@gmail.com"
