@@ -1,0 +1,10 @@
+# Flatpak apps installed on this machine (flathub).
+# Install with: grep -vE '^\s*(#|$)' flatpak-apps.txt | xargs flatpak install -y flathub
+com.mattjakeman.ExtensionManager
+com.spotify.Client
+com.stremio.Stremio
+io.github.Faugus.faugus-launcher
+md.obsidian.Obsidian
+org.jdownloader.JDownloader
+org.videolan.VLC
+tv.kodi.Kodi

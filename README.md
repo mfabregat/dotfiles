@@ -22,6 +22,8 @@ cd ~/dotfiles
 stow package
 ```
 
+`install.sh` is the full crib sheet for a fresh Debian/Ubuntu machine: packages, flatpaks (from `flatpak-apps.txt`), the Docker NVIDIA runtime, and a `stow` call for every package except `helium` (see below).
+
 ## Adding a new config
 
 To add a new configuration file, simply create the file in the corresponding package directory and then run `stow` to create the symlink. For example, for `package`:
@@ -115,7 +117,9 @@ App associations live in `~/.config` rather than dconf, so they get their own pa
 | `.config/mimeapps.list` | Helium for http/https/html/mailto, VLC for `video/mp4`. |
 | `.config/xdg-terminals.list` | Ghostty as the XDG terminal. |
 
-Both targets must be installed for the associations to resolve: `install.sh` installs Helium, and VLC comes from the flatpak list. Helium's own profile is tracked separately under `helium/`.
+Both targets must be installed for the associations to resolve: `install.sh` installs Helium, and VLC comes from the flatpak list.
+
+The `helium/` package is **not** stowed. It holds a Chromium `Preferences` snapshot, which the browser rewrites continuously (and replaces on exit, clobbering any symlink), plus a theme manifest that no longer exists in the live profile. Install the gruvbox theme from the Helium store instead.
 
 ## Git
 
