@@ -14,6 +14,10 @@ WORK_DIR=${WORK_DIR:-}
 # apt-get update is expensive; remember whether it already ran in this script.
 APT_UPDATED=0
 
+# The account the dotfiles belong to. $USER is not set in every context
+# (docker exec, cron), so ask the system.
+TARGET_USER=$(id -un)
+
 # Non-root by default; arrays expand to nothing when empty (bash >= 4.4).
 if [ "$(id -u)" -eq 0 ]; then
     SUDO=()
@@ -165,19 +169,29 @@ remove_apt_source() {
 
 add_user_to_group() {
     local group=$1 groups
-    groups=$(id -nG "$USER" 2>/dev/null || true)
+    groups=$(id -nG "$TARGET_USER" 2>/dev/null || true)
     case " $groups " in
     *" $group "*)
-        info "user $USER is already in group $group"
+        info "user $TARGET_USER is already in group $group"
         return 0
         ;;
     esac
-    run "${SUDO[@]}" usermod -aG "$group" "$USER"
-    info "added $USER to group $group (takes effect after a new login)"
+    run "${SUDO[@]}" usermod -aG "$group" "$TARGET_USER"
+    info "added $TARGET_USER to group $group (takes effect after a new login)"
 }
 
+# DOTFILES_GPU=1/0 forces the detection on/off: containers and VMs can expose
+# the host's PCI devices, and a machine may be used without its dGPU on purpose.
 nvidia_gpu_present() {
     local pci
+    case "${DOTFILES_GPU:-auto}" in
+    1 | yes | true | on)
+        return 0
+        ;;
+    0 | no | false | off)
+        return 1
+        ;;
+    esac
     if [ -z "${NVIDIA_GPU:-}" ]; then
         NVIDIA_GPU=no
         pci=$(lspci 2>/dev/null || true)

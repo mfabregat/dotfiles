@@ -133,10 +133,10 @@ check_docker_group() {
         return 0
     fi
     local groups
-    groups=$(id -nG "$USER" 2>/dev/null || true)
+    groups=$(id -nG "$TARGET_USER" 2>/dev/null || true)
     case " $groups " in
     *" docker "*)
-        verify_ok "user $USER is in the docker group"
+        verify_ok "user $TARGET_USER is in the docker group"
         ;;
     *)
         # Not a failure: usermod already ran, the group only appears after login.
@@ -199,10 +199,10 @@ print_manual_checklist() {
 
     if module_selected docker; then
         local groups
-        groups=$(id -nG "$USER" 2>/dev/null || true)
+        groups=$(id -nG "$TARGET_USER" 2>/dev/null || true)
         case " $groups " in
         *" docker "*) ;;
-        *) manual_item "Log out and back in so the docker group applies to $USER." ;;
+        *) manual_item "Log out and back in so the docker group applies to $TARGET_USER." ;;
         esac
     fi
 

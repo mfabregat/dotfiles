@@ -13,6 +13,7 @@ BASE_PACKAGES=(
     gnupg
     git
     stow
+    locales
     flatpak
     wl-clipboard
     ripgrep
@@ -100,11 +101,27 @@ ensure_locale() {
     fi
 }
 
-# Persist LANG/LC_MESSAGES for GUI sessions and TTYs. localectl is idempotent
-# and avoids the interactive dpkg-reconfigure locales.
+# Persist LANG/LC_MESSAGES for GUI sessions and TTYs, without the interactive
+# dpkg-reconfigure locales. localectl needs a running systemd; update-locale is
+# the fallback (containers, rescue shells, WSL).
 set_system_locale() {
-    have localectl || die "localectl not found; cannot set the system locale"
     log "setting system locale: LANG=$LOCALE_LANG LC_MESSAGES=$LOCALE_LC_MESSAGES"
-    run "${SUDO[@]}" localectl set-locale \
-        "LANG=$LOCALE_LANG" "LC_MESSAGES=$LOCALE_LC_MESSAGES"
+    if have localectl && run "${SUDO[@]}" localectl set-locale \
+        "LANG=$LOCALE_LANG" "LC_MESSAGES=$LOCALE_LC_MESSAGES"; then
+        return 0
+    fi
+    # update-locale lives in /usr/sbin, which is not on a regular user's PATH.
+    if [ -x /usr/sbin/update-locale ] || have update-locale; then
+        warn "localectl failed (no systemd session?); falling back to update-locale"
+        run "${SUDO[@]}" update-locale \
+            "LANG=$LOCALE_LANG" "LC_MESSAGES=$LOCALE_LC_MESSAGES"
+        return 0
+    fi
+    if [ "$DRY_RUN" = 1 ]; then
+        # `locales` is installed by this module, so update-locale will exist.
+        run "${SUDO[@]}" update-locale \
+            "LANG=$LOCALE_LANG" "LC_MESSAGES=$LOCALE_LC_MESSAGES"
+        return 0
+    fi
+    die "neither localectl nor update-locale is available; cannot set the locale"
 }

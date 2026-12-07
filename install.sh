@@ -23,7 +23,7 @@ export DRY_RUN
 
 # Instead of asking the user to re-login before the installer works, put the
 # locations used by pi/herdr on PATH for this process.
-PATH="$HOME/.local/bin:$HOME/.pi/agent/bin:$PATH"
+PATH="$HOME/.local/bin:$HOME/.pi/agent/bin:$HOME/.local/share/pi-node/current/bin:$PATH"
 export PATH
 
 # shellcheck source=install/lib.sh
@@ -245,12 +245,12 @@ fi
 if [ "$DRY_RUN" = 0 ] && [ "$(id -u)" -ne 0 ]; then
     if ! have sudo; then
         die "sudo is not installed. As root, run:
-  apt-get install -y sudo && usermod -aG sudo $USER
+  apt-get install -y sudo && usermod -aG sudo $TARGET_USER
 then log out and back in, and re-run this script."
     fi
     if ! sudo -v; then
-        die "sudo authentication failed. If $USER is not a sudoer, as root run:
-  apt-get install -y sudo && usermod -aG sudo $USER
+        die "sudo authentication failed. If $TARGET_USER is not a sudoer, as root run:
+  apt-get install -y sudo && usermod -aG sudo $TARGET_USER
 then log out and back in, and re-run this script."
     fi
 fi

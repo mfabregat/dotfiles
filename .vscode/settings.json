@@ -1,6 +1,5 @@
 {
     "files.associations": {
-        "**/sway/.config/sway/**": "shellscript",
         "**/helium/.config/net.imput.helium/Default/Preferences": "jsonc"
     },
     // The user setting hides install/ for ROS 2 workspaces; this repo has its

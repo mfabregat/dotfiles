@@ -49,7 +49,7 @@ Run in this order; `--only`/`--skip` take the names in the first column.
 | `nvidia` | NVIDIA 595 from NVIDIA's CUDA repo; **skipped automatically when `lspci` shows no NVIDIA GPU** |
 | `flatpak` | Flathub remote + every app in `install/flatpak-apps.txt` (system-wide) |
 | `dotfiles` | `stow --restow` for every package except `helium` |
-| `agents` | pi, herdr, `herdr integration install pi`, the Auto Title plugin |
+| `agents` | Node 22 (NodeSource) for pi, pi, herdr, `herdr integration install pi`, the Auto Title plugin |
 | `gnome_desktop` | extensions from `install/gnome-extensions.txt`, then `./gnome.sh load` |
 | `verify` | Checks the results and prints the manual checklist |
 
@@ -74,12 +74,12 @@ docker run --rm -v "$PWD":/mnt -w /mnt koalaman/shellcheck:stable \
 ### Details worth knowing
 
 - `upgrade` runs a full upgrade first, so third-party packages are built against current libraries. Kernel upgrades may require a reboot (the checklist says so).
-- Locale is configurable without editing the script: `DOTFILES_LOCALE_LANG=en_GB.UTF-8 ./install.sh --only base`. It uses `/etc/locale.gen` + `locale-gen` + `localectl`, never the interactive `dpkg-reconfigure`.
+- Locale is configurable without editing the script: `DOTFILES_LOCALE_LANG=en_GB.UTF-8 ./install.sh --only base`. It uses `/etc/locale.gen` + `locale-gen`, then `localectl` (falling back to `update-locale` outside a systemd session), never the interactive `dpkg-reconfigure`.
 - `fonts` accepts `DOTFILES_NERD_FONTS="JetBrainsMono"` to skip the (large) Noto download. Fonts that are already in `~/.local/share/fonts` are adopted instead of downloaded again.
 - `docker` adds you to the `docker` group; the group only applies after a new login. With an NVIDIA GPU it also installs `nvidia-container-toolkit` and runs `nvidia-ctk runtime configure --runtime=docker` (it merges `/etc/docker/daemon.json` and restarts the daemon).
-- `nvidia` installs the CUDA keyring, the pinning package for branch 595, and `nvidia-open` (open kernel modules, correct for Turing and newer). Secure Boot MOK enrollment and the reboot stay manual. `/etc/modprobe.d/nvidia-open.conf` is written only when absent (suspend/VRAM tuning used on this machine).
+- `nvidia` installs the CUDA keyring, the pinning package for branch 595, and `nvidia-open` (open kernel modules, correct for Turing and newer). Secure Boot MOK enrollment and the reboot stay manual. `/etc/modprobe.d/nvidia-open.conf` is written only when absent (suspend/VRAM tuning used on this machine). `DOTFILES_GPU=0` forces the NVIDIA detection off (containers/VMs exposing host PCI devices, or opting out) and `DOTFILES_GPU=1` forces it on.
 - `flatpak` installs system-wide (`sudo flatpak install --system`), so the apps are available to every user; the Spotify X11 override is a user override and comes from the `spotify` stow package.
-- `agents` downloads the pi/herdr installers and runs them locally (never `curl | sh`), with `setsid` so pi's installer does not stop to offer its TUI. `herdr integration install pi` writes into `~/.pi/agent/extensions`, which is a symlink into this repo — that file is tracked on purpose (see the Herdr section).
+- `agents` ensures Node ≥ 22.19 + npm from the NodeSource apt repo (Debian 13 ships 20.19, Ubuntu 24.04 ships 18.x, and pi's own installer only installs Node after an interactive prompt), then downloads the pi/herdr installers and runs them locally (never `curl | sh`), with `setsid` so pi's installer does not stop to offer its TUI. `herdr integration install pi` writes into `~/.pi/agent/extensions`, which is a symlink into this repo — that file is tracked on purpose (see the Herdr section).
 - `gnome_desktop` needs a running GNOME session for `dconf load`; over SSH it is skipped with a warning and the checklist reminds you to run `./gnome.sh load` later. The `version_tag` pins in `install/gnome-extensions.txt` are for GNOME 48 (Debian 13); re-pin them for another GNOME release.
 - `verify` exits non-zero only for things the installer was supposed to do. Logins, reboots, Secure Boot, `/etc/fstab` disks, monitor layout, and browser/flatpak accounts are printed as a manual checklist.
 

@@ -83,8 +83,11 @@ load_gnome_settings() {
         warn "dconf is missing; skipping the GNOME settings load"
         return 0
     fi
-    if ! dconf dump /org/gnome/ >/dev/null 2>&1; then
-        warn "dconf is not reachable (no GNOME session?); skipping the settings load"
+    # dconf dump can read the user database file without a bus, but load needs
+    # the dconf service, so check for an actual graphical session.
+    if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ -z "${WAYLAND_DISPLAY:-}" ] &&
+        [ -z "${DISPLAY:-}" ]; then
+        warn "no graphical session detected; skipping the GNOME settings load"
         info "later, from a GNOME session: $script load"
         return 0
     fi
