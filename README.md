@@ -130,6 +130,10 @@ Because GNOME settings are stored in a binary database (`dconf`) under `~/.confi
 
 `save` filters enabled/disabled extension lists down to the extensions installed on the current machine, so an Ubuntu config does not try to load Ubuntu-only extensions on Debian. Use `./gnome.sh save --raw` to keep the exact list. Extension and shell-theme changes may need a logout to take effect.
 
+The wallpaper itself is a normal file and *is* stowed: the dump points `picture-uri` at `file:///home/marc/.config/background`, so the `gnome` package links `gnome/.config/background` from this repo. `gnome/.stow-local-ignore` keeps the dconf dump out of the link set (it is metadata for `gnome.sh`). Changing the wallpaper through Settings may rewrite that file and replace the symlink; move the new image over the repo copy and re-run `stow gnome` if it does.
+
+Not covered by `gnome.sh` or this package: the monitor layout, which lives in `~/.config/monitors.xml`.
+
 Before `load`, the live settings are backed up under `$XDG_STATE_HOME/dotfiles/gnome/backups/` (default `~/.local/state/...`), keeping the last 10. Pass a backup file to `load` to restore it:
 
 ```bash

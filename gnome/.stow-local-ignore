@@ -1,0 +1,2 @@
+# The dconf dump is repo metadata consumed by gnome.sh, not a home file to link.
+dconf/gnome-settings\.ini
