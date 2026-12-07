@@ -14,6 +14,12 @@ module_gnome_desktop() {
     apt_install unzip dconf-cli
     install_gnome_extensions
     load_gnome_settings
+    enable_gnome_extensions
+}
+
+gnome_session_available() {
+    [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] || [ -n "${WAYLAND_DISPLAY:-}" ] ||
+        [ -n "${DISPLAY:-}" ]
 }
 
 install_gnome_extensions() {
@@ -85,8 +91,7 @@ load_gnome_settings() {
     fi
     # dconf dump can read the user database file without a bus, but load needs
     # the dconf service, so check for an actual graphical session.
-    if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ -z "${WAYLAND_DISPLAY:-}" ] &&
-        [ -z "${DISPLAY:-}" ]; then
+    if ! gnome_session_available; then
         warn "no graphical session detected; skipping the GNOME settings load"
         info "later, from a GNOME session: $script load"
         return 0
@@ -94,4 +99,29 @@ load_gnome_settings() {
 
     log "loading GNOME settings (gnome/.config/dconf/gnome-settings.ini)"
     run "$script" load
+}
+
+# The dump already lists them under [shell] enabled-extensions, but a shell
+# that was running before the extensions were unzipped may not enable them.
+# gnome-extensions enable is idempotent and works through the shell's DBus.
+enable_gnome_extensions() {
+    if ! gnome_session_available || ! have gnome-extensions; then
+        return 0
+    fi
+
+    local uuid tag state
+    while read -r uuid tag; do
+        case "$uuid" in
+        '' | '#'*) continue ;;
+        esac
+
+        log "enabling GNOME extension: $uuid"
+        if ! run gnome-extensions enable "$uuid"; then
+            warn "could not enable $uuid; log out and back in, then check"
+            continue
+        fi
+        state=$(gnome-extensions info "$uuid" 2>/dev/null |
+            sed -n 's/^[[:space:]]*State: //p')
+        info "state: ${state:-unknown}"
+    done <"$GNOME_EXT_FILE"
 }

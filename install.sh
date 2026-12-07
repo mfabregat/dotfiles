@@ -32,6 +32,7 @@ export PATH
 MODULES=(
     upgrade
     base
+    ssh
     fonts
     vscode
     helium
@@ -50,6 +51,7 @@ module_description() {
     case "$1" in
     upgrade) printf 'apt-get update + full-upgrade' ;;
     base) printf 'base packages, fd alias, locales' ;;
+    ssh) printf 'ed25519 SSH key if missing' ;;
     fonts) printf 'JetBrainsMono/Noto Nerd Fonts' ;;
     vscode) printf 'VS Code apt repository' ;;
     helium) printf 'Helium Browser apt repository' ;;
@@ -269,7 +271,6 @@ for m in "${SELECTED[@]}"; do
     fi
 done
 
-printf '\nDone. Modules that ran: %s\n' "${SELECTED[*]}"
 if [ "$DRY_RUN" = 1 ]; then
-    printf 'That was a dry run: nothing was changed.\n'
+    printf '\nDry run complete: nothing was changed.\n'
 fi

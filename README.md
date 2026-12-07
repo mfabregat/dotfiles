@@ -20,7 +20,7 @@ cd ~/dotfiles
 
 The account running it must be in the `sudo` group. The script asks for the sudo password once and refreshes it between modules. If it stops, fix the problem and re-run with `--only <module>`.
 
-Nothing secret is written into this repo: API keys stay in `~/.pi/agent/auth.json`, SSH keys in `~/.ssh`, and the installer only lists the login steps it cannot do for you (see the checklist at the end).
+Nothing secret is written into this repo: API keys stay in `~/.pi/agent/auth.json` and SSH keys in `~/.ssh`. The installer creates the SSH key (unencrypted, so it can run unattended) but uploading the public key to GitHub and all logins stay manual — see the checklist at the end.
 
 ### Flags
 
@@ -39,7 +39,8 @@ Run in this order; `--only`/`--skip` take the names in the first column.
 | Module | What it does |
 |---|---|
 | `upgrade` | `apt-get update` + `full-upgrade` |
-| `base` | curl/git/stow/flatpak/jq/rg/fd/unzip/dconf-cli/btop/tmux, the `fdfind` → `fd` link, `es_ES.UTF-8` + `LC_MESSAGES=en_US.UTF-8` |
+| `base` | curl/git/stow/flatpak/jq/rg/fd/unzip/dconf-cli/btop/tmux/openssh-client, the `fdfind` → `fd` link, `es_ES.UTF-8` + `LC_MESSAGES=en_US.UTF-8` |
+| `ssh` | creates `~/.ssh/id_ed25519` (comment = hostname, no passphrase) if missing |
 | `fonts` | JetBrainsMono and Noto Nerd Fonts into `~/.local/share/fonts` |
 | `vscode` | VS Code from Microsoft's apt repo (deb822) |
 | `helium` | Helium Browser from `pkg.helium.computer` (deb822) |
@@ -50,7 +51,7 @@ Run in this order; `--only`/`--skip` take the names in the first column.
 | `flatpak` | Flathub remote + every app in `install/flatpak-apps.txt` (system-wide) |
 | `dotfiles` | `stow --restow` for every package except `helium` |
 | `agents` | Node 22 (NodeSource) for pi, pi, herdr, `herdr integration install pi`, the Auto Title plugin |
-| `gnome_desktop` | extensions from `install/gnome-extensions.txt`, then `./gnome.sh load` |
+| `gnome_desktop` | extensions from `install/gnome-extensions.txt`, `./gnome.sh load`, then enables each extension |
 | `verify` | Checks the results and prints the manual checklist |
 
 ### Linting
@@ -75,12 +76,13 @@ docker run --rm -v "$PWD":/mnt -w /mnt koalaman/shellcheck:stable \
 
 - `upgrade` runs a full upgrade first, so third-party packages are built against current libraries. Kernel upgrades may require a reboot (the checklist says so).
 - Locale is configurable without editing the script: `DOTFILES_LOCALE_LANG=en_GB.UTF-8 ./install.sh --only base`. It uses `/etc/locale.gen` + `locale-gen`, then `localectl` (falling back to `update-locale` outside a systemd session), never the interactive `dpkg-reconfigure`.
+- `ssh` only creates the key when `~/.ssh/id_ed25519` is missing. The key has no passphrase; add one later with `ssh-keygen -p -f ~/.ssh/id_ed25519` (you will be asked for it on every use).
 - `fonts` accepts `DOTFILES_NERD_FONTS="JetBrainsMono"` to skip the (large) Noto download. Fonts that are already in `~/.local/share/fonts` are adopted instead of downloaded again.
 - `docker` adds you to the `docker` group; the group only applies after a new login. With an NVIDIA GPU it also installs `nvidia-container-toolkit` and runs `nvidia-ctk runtime configure --runtime=docker` (it merges `/etc/docker/daemon.json` and restarts the daemon).
 - `nvidia` installs the CUDA keyring, the pinning package for branch 595, and `nvidia-open` (open kernel modules, correct for Turing and newer). Secure Boot MOK enrollment and the reboot stay manual. `/etc/modprobe.d/nvidia-open.conf` is written only when absent (suspend/VRAM tuning used on this machine). `DOTFILES_GPU=0` forces the NVIDIA detection off (containers/VMs exposing host PCI devices, or opting out) and `DOTFILES_GPU=1` forces it on.
-- `flatpak` installs system-wide (`sudo flatpak install --system`), so the apps are available to every user; the Spotify X11 override is a user override and comes from the `spotify` stow package.
+- `flatpak` installs system-wide (`sudo flatpak install --system --noninteractive`), so the apps are available to every user and the progress output stays to one line per ref; the Spotify X11 override is a user override and comes from the `spotify` stow package.
 - `agents` ensures Node ≥ 22.19 + npm from the NodeSource apt repo (Debian 13 ships 20.19, Ubuntu 24.04 ships 18.x, and pi's own installer only installs Node after an interactive prompt), then downloads the pi/herdr installers and runs them locally (never `curl | sh`), with `setsid` so pi's installer does not stop to offer its TUI. `herdr integration install pi` writes into `~/.pi/agent/extensions`, which is a symlink into this repo — that file is tracked on purpose (see the Herdr section).
-- `gnome_desktop` needs a running GNOME session for `dconf load`; over SSH it is skipped with a warning and the checklist reminds you to run `./gnome.sh load` later. The `version_tag` pins in `install/gnome-extensions.txt` are for GNOME 48 (Debian 13); re-pin them for another GNOME release.
+- `gnome_desktop` needs a running GNOME session for `dconf load`; over SSH it is skipped with a warning and the checklist reminds you to run `./gnome.sh load` later. After loading, each pinned extension is enabled explicitly with `gnome-extensions enable` (the dump already lists them, but a shell that was running before the zips were unzipped may ignore new ones). Media Controls has no panel button until an MPRIS player (Spotify, VLC, ...) is running. The `version_tag` pins in `install/gnome-extensions.txt` are for GNOME 48 (Debian 13); re-pin them for another GNOME release.
 - `verify` exits non-zero only for things the installer was supposed to do. Logins, reboots, Secure Boot, `/etc/fstab` disks, monitor layout, and browser/flatpak accounts are printed as a manual checklist.
 
 ## Usage
@@ -198,7 +200,7 @@ App associations live in `~/.config` rather than dconf, so they get their own pa
 
 Both targets must be installed for the associations to resolve: `install.sh` installs Helium, and VLC comes from the flatpak list.
 
-The `helium/` package is **not** stowed. It holds a Chromium `Preferences` snapshot, which the browser rewrites continuously (and replaces on exit, clobbering any symlink), plus a theme manifest that no longer exists in the live profile. Install the gruvbox theme from the Helium store instead.
+The `helium/` package is **not** stowed. It holds a Chromium `Preferences` snapshot, which the browser rewrites continuously (and replaces on exit, clobbering any symlink), plus a theme manifest that no longer exists in the live profile.
 
 ## Git
 
@@ -223,7 +225,9 @@ flatpak run --command=sh com.spotify.Client -c 'echo "$DISPLAY / ${WAYLAND_DISPL
 
 `flatpak override` rewrites that file and can replace the stow symlink, so prefer editing the repo copy and re-running `stow spotify`. Undo everything with `flatpak override --user --reset com.spotify.Client`.
 
-Not tracked: `~/.var/app/com.spotify.Client/config/spotify/prefs` — it mixes window geometry with `autologin.blob`/`autologin.saved_credentials`.
+Tracked: the per-user prefs, stowed from `spotify/.var/app/com.spotify.Client/config/spotify/Users/marcfj98-user/prefs`. That file holds `ui.minimize_to_tray=true`, `ui.hide_hpto`, the audio quality and the player volume — no credentials. Spotify rewrites it when a setting changes (and can replace the symlink); if `ls -l` shows a plain file, move the new values over the repo copy and `stow -R spotify`.
+
+Not tracked: the main `~/.var/app/com.spotify.Client/config/spotify/prefs` — it mixes window geometry with `autologin.blob`/`autologin.saved_credentials`.
 
 ## GNOME settings (Debian/Ubuntu)
 
@@ -251,7 +255,7 @@ Because GNOME settings are stored in a binary database (`dconf`) under `~/.confi
 
 The wallpaper itself is a normal file and *is* stowed: the dump points `picture-uri` at `file:///home/marc/.config/background`, so the `gnome` package links `gnome/.config/background` from this repo. `gnome/.stow-local-ignore` keeps the dconf dump out of the link set (it is metadata for `gnome.sh`). Changing the wallpaper through Settings may rewrite that file and replace the symlink; move the new image over the repo copy and re-run `stow gnome` if it does.
 
-Not covered by `gnome.sh` or this package: the monitor layout, which lives in `~/.config/monitors.xml`.
+Not covered by `gnome.sh` or this package: the monitor layout, which lives in `~/.config/monitors.xml` (copy it by hand on a new machine).
 
 Before `load`, the live settings are backed up under `$XDG_STATE_HOME/dotfiles/gnome/backups/` (default `~/.local/state/...`), keeping the last 10. Pass a backup file to `load` to restore it:
 

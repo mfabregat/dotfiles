@@ -29,5 +29,5 @@ module_flatpak() {
         return 0
     fi
     log "flatpak install: ${missing[*]}"
-    run "${SUDO[@]}" flatpak install --system -y flathub "${missing[@]}"
+    run "${SUDO[@]}" flatpak install --system --noninteractive -y flathub "${missing[@]}"
 }

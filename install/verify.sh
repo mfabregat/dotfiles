@@ -17,6 +17,7 @@ STOW_TARGETS=(
     .config/mimeapps.list
     .config/xdg-terminals.list
     .local/share/flatpak/overrides/com.spotify.Client
+    .var/app/com.spotify.Client/config/spotify/Users/marcfj98-user/prefs
     .pi/agent/settings.json
 )
 
@@ -49,6 +50,7 @@ module_verify() {
     check_command agents pi
     check_command agents herdr
 
+    check_ssh_key
     check_stow_links
     check_flatpak_apps
     check_docker_group
@@ -75,6 +77,17 @@ check_command() {
         verify_ok "$cmd on PATH"
     else
         verify_miss "$cmd is missing (module $module)"
+    fi
+}
+
+check_ssh_key() {
+    if ! module_selected ssh; then
+        return 0
+    fi
+    if [ -f "$HOME/.ssh/id_ed25519" ] && [ -f "$HOME/.ssh/id_ed25519.pub" ]; then
+        verify_ok "SSH key ~/.ssh/id_ed25519"
+    else
+        verify_miss "SSH key ~/.ssh/id_ed25519 is missing"
     fi
 }
 
@@ -180,6 +193,8 @@ check_nvidia_driver() {
 
 print_manual_checklist() {
     MANUAL_N=0
+    local need_logout=0 joined
+    local logout_reasons=()
     printf '\nManual steps remaining:\n'
 
     if [ -f /var/run/reboot-required ]; then
@@ -197,27 +212,10 @@ print_manual_checklist() {
         fi
     fi
 
-    if module_selected docker; then
-        local groups
-        groups=$(id -nG "$TARGET_USER" 2>/dev/null || true)
-        case " $groups " in
-        *" docker "*) ;;
-        *) manual_item "Log out and back in so the docker group applies to $TARGET_USER." ;;
-        esac
-    fi
-
-    if module_selected gnome_desktop; then
-        manual_item "Log out and back in for GNOME extensions and the shell theme."
-    fi
-
-    if [ ! -f "$HOME/.ssh/id_ed25519.pub" ]; then
-        manual_item "Create an SSH key: ssh-keygen -t ed25519 -C \"$(hostname)\", then add ~/.ssh/id_ed25519.pub to GitHub."
+    if [ -f "$HOME/.ssh/id_ed25519.pub" ]; then
+        manual_item "Add ~/.ssh/id_ed25519.pub to GitHub (Settings -> SSH and GPG keys)."
     else
-        manual_item "Add this key to GitHub if it is not there yet: ~/.ssh/id_ed25519.pub"
-    fi
-
-    if module_selected agents && [ ! -f "$HOME/.pi/agent/auth.json" ]; then
-        manual_item "Authenticate pi: run 'pi' and then /login (keys are never stored in this repo)."
+        manual_item "Create an SSH key: ssh-keygen -t ed25519 -C \"$(hostname)\"; then add the .pub to GitHub."
     fi
 
     if module_selected tailscale && have tailscale; then
@@ -226,17 +224,36 @@ print_manual_checklist() {
         fi
     fi
 
-    if module_selected flatpak; then
-        manual_item "Log in to the flatpak apps that need an account (Spotify, Obsidian, ...)."
+    manual_item "Extra disks: add them to /etc/fstab. Example from the desktop (UUIDs from lsblk -f):"
+    printf '%s\n' \
+        '     UUID=a11e679b-e903-4577-99bb-37d6a7eedc6a  /media/games  ext4  defaults,nofail  0 2' \
+        '     UUID=d0bf523e-a6de-46d1-89b5-47226d00fa88  /media/data   ext4  defaults,nofail  0 2' \
+        '     sudo mkdir -p /media/games /media/data && sudo mount -a'
+
+    if module_selected gnome_desktop && ! gnome_session_available; then
+        manual_item "From a GNOME session, apply the settings: ./gnome.sh load"
     fi
 
-    manual_item "Helium: install the gruvbox theme from the Helium store; the repo does not track browser profiles."
-    manual_item "Extra disks: add them to /etc/fstab (see lsblk -f) and run mount -a."
-    manual_item "Monitor layout is not tracked: ~/.config/monitors.xml."
-
+    # Logging out is the last step: it applies both the docker group and the
+    # GNOME extensions/theme, so collect the reasons first.
+    if module_selected docker; then
+        local groups
+        groups=$(id -nG "$TARGET_USER" 2>/dev/null || true)
+        case " $groups " in
+        *" docker "*) ;;
+        *)
+            need_logout=1
+            logout_reasons+=("docker group")
+            ;;
+        esac
+    fi
     if module_selected gnome_desktop; then
-        if ! dconf dump /org/gnome/ >/dev/null 2>&1; then
-            manual_item "Apply GNOME settings from a desktop session: ./gnome.sh load"
-        fi
+        need_logout=1
+        logout_reasons+=("GNOME extensions/theme")
+    fi
+    if [ "$need_logout" = 1 ]; then
+        joined=$(printf '%s and ' "${logout_reasons[@]}")
+        joined=${joined% and }
+        manual_item "Log out and back in ($joined)."
     fi
 }

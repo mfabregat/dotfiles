@@ -14,6 +14,7 @@ BASE_PACKAGES=(
     git
     stow
     locales
+    openssh-client
     flatpak
     wl-clipboard
     ripgrep
