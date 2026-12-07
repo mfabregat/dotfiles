@@ -20,6 +20,9 @@ curl -fsSL https://raw.githubusercontent.com/imputnet/helium-linux/main/pubkey.a
 echo "deb [signed-by=/usr/share/keyrings/helium.gpg] https://pkg.helium.computer/deb stable main" | sudo tee /etc/apt/sources.list.d/helium.list
 sudo apt update && sudo apt install helium-bin
 
+# Default browser, video player and terminal (~/.config/mimeapps.list, xdg-terminals.list)
+cd ~/dotfiles && stow xdg
+
 # Follow https://wiki.debian.org/NvidiaGraphicsDrivers
 
 # Download latest .deb from https://code.visualstudio.com/

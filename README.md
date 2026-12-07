@@ -106,6 +106,17 @@ Plugins are not captured by `config.toml`. The only one installed here is Auto T
 herdr plugin install kryptamine/herdr-auto-title --ref stable
 ```
 
+## Desktop defaults (xdg)
+
+App associations live in `~/.config` rather than dconf, so they get their own package:
+
+| Path | Contents |
+|---|---|
+| `.config/mimeapps.list` | Helium for http/https/html/mailto, VLC for `video/mp4`. |
+| `.config/xdg-terminals.list` | Ghostty as the XDG terminal. |
+
+Both targets must be installed for the associations to resolve: `install.sh` installs Helium, and VLC comes from the flatpak list. Helium's own profile is tracked separately under `helium/`.
+
 ## GNOME settings (Debian/Ubuntu)
 
 Because GNOME settings are stored in a binary database (`dconf`) under `~/.config/dconf/user`, they cannot be symlinked directly via Stow. `gnome.sh` syncs them as a plain-text dump:
