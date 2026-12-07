@@ -33,7 +33,7 @@ cd ~/dotfiles && stow code
 
 flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
 grep -vE '^\s*(#|$)' ~/dotfiles/flatpak-apps.txt | xargs flatpak install -y flathub
-# Overrides the flatpak entry: X11 launch, no titlebar when maximized
+# Per-app flatpak override: force X11, which also drops the titlebar (see README)
 cd ~/dotfiles && stow spotify
 
 # Wallpaper plus the dconf dump. Install the extensions from

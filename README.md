@@ -127,20 +127,22 @@ The `helium/` package is **not** stowed. It holds a Chromium `Preferences` snaps
 
 ## Spotify
 
-Spotify has no titlebar because it is forced onto X11, not because of an app config file or a GNOME extension. An X11 client is reparented into a `mutter-x11-frames` window, and mutter allocates no titlebar area for a maximized window: `_NET_FRAME_EXTENTS` is `0,0,0,0` and the frame is exactly the client size. Unmaximize it and the titlebar comes back; maximize and it goes away again.
+Spotify has no titlebar because it runs as an X11 client, not because of an app config file or a GNOME extension. That is set once, at the flatpak level:
 
-That launch command lives in two places:
-
-| Where | Value |
+| Path | Contents |
 |---|---|
-| GNOME keybinding `custom2` (`<Super>s`) | in `gnome/.config/dconf/gnome-settings.ini`, restored by `./gnome.sh load` |
-| `spotify/.local/share/applications/com.spotify.Client.desktop` | overrides the flatpak entry so the app grid, dock and `spotify:` URIs launch the same way |
+| `spotify/.local/share/flatpak/overrides/com.spotify.Client` | `[Context]` / `sockets=x11;!wayland;` |
 
-Both run `flatpak run --socket=x11 --nosocket=wayland com.spotify.Client`. Without the desktop override only the keybinding got the undecorated window, since the flatpak's own entry runs plain `flatpak run com.spotify.Client` and lands on Wayland. Check the resolved entry with:
+Every launch path picks it up with no per-launcher flags: app grid, dock, `spotify:` URIs, and the `<Super>s` keybinding, which is just `flatpak run com.spotify.Client` (recorded in the dconf dump).
+
+The mechanism: an X11 client is reparented into a `mutter-x11-frames` window, and mutter allocates no titlebar area for a maximized window — `_NET_FRAME_EXTENTS` is `0,0,0,0` and the frame equals the client size. Unmaximize and the titlebar returns; maximize and it disappears. Verify with:
 
 ```bash
-python3 -c 'from gi.repository import Gio; print(Gio.DesktopAppInfo.new("com.spotify.Client.desktop").get_commandline())'
+flatpak override --user --show com.spotify.Client
+flatpak run --command=sh com.spotify.Client -c 'echo "$DISPLAY / ${WAYLAND_DISPLAY:-no-wayland}"'
 ```
+
+`flatpak override` rewrites that file and can replace the stow symlink, so prefer editing the repo copy and re-running `stow spotify`. Undo everything with `flatpak override --user --reset com.spotify.Client`.
 
 Not tracked: `~/.var/app/com.spotify.Client/config/spotify/prefs` — it mixes window geometry with `autologin.blob`/`autologin.saved_credentials`.
 
