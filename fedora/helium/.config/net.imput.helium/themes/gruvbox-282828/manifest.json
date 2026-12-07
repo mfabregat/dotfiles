@@ -1,0 +1,151 @@
+{
+  "manifest_version": 3,
+  "name": "gruvbox-282828",
+  "version": "1.1",
+  "theme": {
+    "colors": {
+      "background_tab": [
+        80,
+        73,
+        69
+      ],
+      "background_tab_inactive": [
+        60,
+        56,
+        54
+      ],
+      "background_tab_incognito": [
+        102,
+        92,
+        84
+      ],
+      "background_tab_incognito_inactive": [
+        80,
+        73,
+        69
+      ],
+      "bookmark_text": [
+        189,
+        174,
+        147
+      ],
+      "button_background": [
+        40,
+        40,
+        40
+      ],
+      "frame": [
+        60,
+        56,
+        54
+      ],
+      "frame_inactive": [
+        40,
+        40,
+        40
+      ],
+      "frame_incognito": [
+        124,
+        111,
+        100
+      ],
+      "frame_incognito_inactive": [
+        102,
+        92,
+        84
+      ],
+      "ntp_background": [
+        40,
+        40,
+        40
+      ],
+      "ntp_header": [
+        250,
+        189,
+        47
+      ],
+      "ntp_link": [
+        142,
+        192,
+        124
+      ],
+      "ntp_text": [
+        189,
+        174,
+        147
+      ],
+      "omnibox_background": [
+        60,
+        56,
+        54
+      ],
+      "omnibox_text": [
+        189,
+        174,
+        147
+      ],
+      "tab_background_text": [
+        189,
+        174,
+        147
+      ],
+      "tab_background_text_inactive": [
+        189,
+        174,
+        147
+      ],
+      "tab_background_text_incognito": [
+        189,
+        174,
+        147
+      ],
+      "tab_background_text_incognito_inactive": [
+        189,
+        174,
+        147
+      ],
+      "tab_text": [
+        189,
+        174,
+        147
+      ],
+      "toolbar": [
+        40,
+        40,
+        40
+      ],
+      "toolbar_text": [
+        189,
+        174,
+        147
+      ]
+    },
+    "tints": {
+      "buttons": [
+        0.12,
+        0.6,
+        0.8
+      ],
+      "frame_inactive": [
+        -1,
+        -1,
+        -1
+      ],
+      "frame_incognito": [
+        -1,
+        -1,
+        -1
+      ],
+      "frame_incognito_inactive": [
+        -1,
+        -1,
+        -1
+      ],
+      "background_tab": [
+        -1,
+        -1,
+        -1
+      ]
+    }
+  }
+}
