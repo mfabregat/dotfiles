@@ -1,6 +1,12 @@
 theme = Gruvbox Dark
 font-family = "JetBrainsMono Nerd Font Mono"
 
+# No titlebar: windows are managed with keyboard shortcuts, so ghostty
+# requests undecorated windows from the compositor. "none" also drops the
+# frame/rounded corners; `false` is an alias. Ghostty tabs live in the
+# titlebar, so they are not reachable in this mode (herdr panes replace them).
+window-decoration = none
+
 # Splits use ctrl+alt so the alt family stays free for apps (Pi uses
 # alt+up/left/right/enter inside panes).
 
