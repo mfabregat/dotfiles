@@ -7,18 +7,26 @@
  * process queued follow-up messages — agent_settled is the true "task done"
  * moment.
  *
- * Click-to-raise: the notification is sent with a `desktop-entry` hint, so
- * desktop environments (GNOME) activate the terminal app — and its most
+ * Also notifies when a blocking prompt opens (question tool, permission gate).
+ * Herdr deliberately suppresses its own popups for the active tab, so without
+ * this a prompt in the tab you are looking at raises no alert. Those
+ * extensions announce the prompt through the shared `herdr:blocked` event.
+ *
+ * Click-to-raise: optionally, the notification carries a `desktop-entry` hint,
+ * so desktop environments (GNOME) activate the terminal app — and its most
  * recently focused window — when the notification body is clicked. External
- * window focus is blocked on Wayland, so this is app-level activation: with
- * several Pi terminals open, the most recently used one gets raised.
+ * window focus is blocked on Wayland, so this is app-level activation.
+ *
+ * The hint is DISABLED by default: GNOME can suppress notifications whose
+ * desktop-entry belongs to the currently focused app (the hint made banners
+ * disappear entirely in testing). Set PI_NOTIFY_DESKTOP_ENTRY to opt in.
  *
  * Config (environment variables, all optional):
  *   PI_NOTIFY_MIN_SECONDS    minimum task duration in seconds to notify (default 10)
  *   PI_NOTIFY_URGENCY        low | normal | critical (default normal)
  *   PI_NOTIFY_ICON           icon name (default utilities-terminal)
  *   PI_NOTIFY_DESKTOP_ENTRY  desktop-entry hint → body click raises this app
- *                            (default com.mitchellh.ghostty; empty = no click action)
+ *                            (default empty = no hint / no click action)
  *
  * Fallbacks:
  *   - gdbus unavailable/failing → notify-send (no click-to-raise)
@@ -47,12 +55,14 @@ const parsedMin = parseFloat(process.env.PI_NOTIFY_MIN_SECONDS ?? "10");
 const MIN_SECONDS = Number.isFinite(parsedMin) && parsedMin >= 0 ? parsedMin : 10;
 const URGENCY = process.env.PI_NOTIFY_URGENCY ?? "normal";
 const ICON = process.env.PI_NOTIFY_ICON ?? "utilities-terminal";
-const DESKTOP_ENTRY = process.env.PI_NOTIFY_DESKTOP_ENTRY ?? "com.mitchellh.ghostty";
+const DESKTOP_ENTRY = process.env.PI_NOTIFY_DESKTOP_ENTRY ?? "";
 const DEBOUNCE_MS = 5_000; // ignore agent_settled re-fires within this window
+const INPUT_DEBOUNCE_MS = 5_000; // collapse rapid successive input prompts
 
 // ── State (reset on session shutdown) ──────────────────────────────────
 let turnStartTime: number | null = null;
 let lastNotifiedAt = 0;
+let lastInputNotifiedAt = 0;
 
 // ── Helpers ─────────────────────────────────────────────────────────────
 
@@ -103,8 +113,8 @@ function notifyViaNotifySend(title: string, body: string): void {
 }
 
 /**
- * Primary path: DBus Notify with a desktop-entry hint so clicking the
- * notification body raises the terminal app. On any failure, falls back to
+ * Primary path: DBus Notify, with an optional desktop-entry hint so clicking
+ * the notification body can raise the terminal app. On any failure, falls back to
  * notify-send, which falls back to the OSC terminal notification.
  */
 function notifySystem(title: string, body: string): void {
@@ -170,10 +180,30 @@ export default function (pi: ExtensionAPI) {
     }
   });
 
+  // Blocking prompts announce themselves through `herdr:blocked`. Notify right
+  // away: unlike a finished task, a prompt is useless if you learn about it late.
+  pi.events.on("herdr:blocked", (data) => {
+    try {
+      const payload = data as { active?: boolean; label?: string } | undefined;
+      if (!payload?.active) return;
+      if (Date.now() - lastInputNotifiedAt < INPUT_DEBOUNCE_MS) {
+        log("herdr:blocked: debounce, skip");
+        return;
+      }
+      lastInputNotifiedAt = Date.now();
+      const body = payload.label?.trim() || "Waiting for your input";
+      log("notifying input:", body);
+      notifySystem("Pi — needs input", body);
+    } catch (e) {
+      log("herdr:blocked error:", (e as Error).message);
+    }
+  });
+
   // Reset per-session state.
   pi.on("session_shutdown", () => {
     turnStartTime = null;
     lastNotifiedAt = 0;
+    lastInputNotifiedAt = 0;
     log("session_shutdown: state reset");
   });
 }

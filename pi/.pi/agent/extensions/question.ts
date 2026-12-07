@@ -412,18 +412,39 @@ export default function (pi: ExtensionAPI) {
 				};
 			}
 
-			const result = await ctx.ui.custom<QuestionnaireResult>(
-				(tui, theme, _keybindings, done) => new QuestionnaireComponent(questions, theme, tui, done),
-				{
-					overlay: true,
-					overlayOptions: {
-						anchor: "bottom-center",
-						width: "100%",
-						maxHeight: "100%",
-						margin: { left: 0, right: 0, bottom: 0 },
+			const blockedMessage =
+				questions.length === 1 ? `${questions[0]!.header}: waiting for your answer` : "Waiting for your answers";
+
+			// Herdr's Pi integration (herdr-agent-state.ts) reports working/idle from agent
+			// lifecycle events and otherwise only reacts to this custom event. While it
+			// reports, Herdr skips its screen-based detection, so without this the pane
+			// stays "working" while the questionnaire waits for input.
+			const reportHerdrBlocked = (active: boolean): void => {
+				if (process.env.HERDR_ENV !== "1" || !process.env.HERDR_PANE_ID) return;
+				try {
+					pi.events.emit("herdr:blocked", active ? { active: true, label: blockedMessage } : { active: false });
+				} catch {
+					// Status reporting must never break the questionnaire.
+				}
+			};
+
+			// Rendered as a regular extension dialog (the slot below the transcript) instead of
+			// an overlay, so the question never paints over the tail of the answer above it.
+			let result: QuestionnaireResult | undefined;
+			reportHerdrBlocked(true);
+			try {
+				result = await ctx.ui.custom<QuestionnaireResult>(
+					(tui, theme, _keybindings, done) => new QuestionnaireComponent(questions, theme, tui, done),
+					{
+						overlay: false,
+						// Also report blocked via Pi's OSC 7501 program status for terminals
+						// that understand it (Herdr itself does not).
+						blocked: { kind: "question", message: blockedMessage },
 					},
-				},
-			);
+				);
+			} finally {
+				reportHerdrBlocked(false);
+			}
 
 			if (!result || result.cancelled) {
 				return {

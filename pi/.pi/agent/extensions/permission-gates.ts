@@ -21,14 +21,17 @@
  *      - output redirection operators (>, >>, &>, N>, >|) that write to a file
  *        outside the safe areas — e.g. `echo hi > /etc/hosts` (any command).
  *   4. Combined lines (&&, ;, |, parentheses): every destructive segment is
- *      detected; the confirm dialog shows the whole line AND each isolated
- *      destructive part with its external targets.
+ *      detected; the confirm dialog shows a compact preview of the whole line
+ *      and each destructive part with its external targets. Very long
+ *      commands (heredocs, scripts) are collapsed to one line and elided in
+ *      the middle, so the prompt stays a few lines tall.
  *
  * When there is no UI to ask (print/RPC modes), destructive commands on
  * external paths are denied — fail-safe.
  *
- * Pure helpers (tokenize/splitCommands/analyzeSegment/decide) are exported for
- * testing; the default export wires them into pi's tool_call and user_bash.
+ * Pure helpers (tokenize/splitCommands/analyzeSegment/decide/formatPrompt)
+ * are exported for testing; the default export wires them into pi's tool_call
+ * and user_bash.
  */
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { homedir } from "node:os";
@@ -547,27 +550,92 @@ export function decide(command: string, rootDir: string, startDir = rootDir): De
     allow: false,
     caught,
     externalTargets,
-    reason: `destructive command targets outside workspace: ${caught[0].segment}${more}`,
+    // Keep denial messages (tool errors, headless mode) as short as the prompt.
+    reason: `destructive command targets outside workspace: ${clip(oneLine(caught[0].segment), SEGMENT_PREVIEW)}${more}`,
   };
 }
 
-function formatPrompt(command: string, decision: Decision, rootDir: string): string {
-  const lines = [`Command: ${command}`, ""];
+// ── Compact prompt rendering ───────────────────────────────────────────
+// A gate can fire on a huge heredoc/script (kilobytes on one line). Printing
+// it verbatim floods the confirm dialog. Instead, every piece of text is
+// collapsed to one line and shortened in the middle, keeping the head (the
+// command name) and the tail (the trailing `&& …` chain) readable.
+const COMMAND_PREVIEW = 100;
+const SEGMENT_PREVIEW = 120;
+const TARGET_PREVIEW = 160;
+const MAX_CAUGHT_SHOWN = 4;
+const MAX_TARGETS_SHOWN = 4;
+
+/** Collapse newlines/whitespace runs into single spaces. */
+function oneLine(text: string): string {
+  return text.replace(/\s+/g, " ").trim();
+}
+
+/** Shorten `text` to at most `max` chars, marking the omitted middle and
+ * backing off to word boundaries so previews don't start mid-word. */
+export function clip(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const keep = Math.max(16, max - 24); // leave room for the " …(N chars)… " marker
+  const headLen = Math.ceil(keep * 0.65);
+  const tailLen = keep - headLen;
+  const rawHead = text.slice(0, headLen);
+  const rawTail = text.slice(-tailLen);
+  // Drop a partial word at each edge, unless that word is very long
+  // (a giant path/token) — then a hard cut reads better than losing it all.
+  const trailing = /\S+$/.exec(rawHead)?.[0] ?? "";
+  const head = (trailing.length > 20 ? rawHead : rawHead.slice(0, rawHead.length - trailing.length)) || rawHead;
+  const leading = /^\S+\s+/.exec(rawTail)?.[0] ?? "";
+  const tail = (leading.length <= 21 ? rawTail.slice(leading.length) : rawTail) || rawTail;
+  const omitted = text.length - head.length - tail.length;
+  return `${head}…(${omitted} chars)… ${tail}`;
+}
+
+/** One-line, length-capped rendering with an explicit size marker. */
+function preview(text: string, max: number): string {
+  const line = oneLine(text);
+  if (line.length <= max) return line;
+  const lineCount = text.split("\n").length;
+  const size = `${text.length} chars, ${lineCount} line${lineCount === 1 ? "" : "s"}`;
+  return `${clip(line, max)}  [${size}]`;
+}
+
+export function formatPrompt(command: string, decision: Decision, rootDir: string): string {
+  const lines = [`Command: ${preview(command, COMMAND_PREVIEW)}`, ""];
   lines.push(
     decision.caught.length === 1
       ? "Destructive command outside the workspace:"
       : `${decision.caught.length} destructive commands outside the workspace:`,
   );
-  for (const c of decision.caught) {
+  for (const c of decision.caught.slice(0, MAX_CAUGHT_SHOWN)) {
     const runIn = c.contextDir !== rootDir ? `   (run in ${c.contextDir})` : "";
-    lines.push(`  • ${c.segment}${runIn}`);
-    if (c.targets.length) lines.push(`      → targets: ${c.targets.join(", ")}`);
-    else lines.push(`      → operates on ${c.contextDir}`);
+    lines.push(`  • ${preview(c.segment, SEGMENT_PREVIEW)}${runIn}`);
+    if (c.targets.length) {
+      const shown = c.targets.slice(0, MAX_TARGETS_SHOWN).map((t) => clip(oneLine(t), TARGET_PREVIEW));
+      const more = c.targets.length - shown.length;
+      lines.push(`      → targets: ${shown.join(", ")}${more > 0 ? `  … +${more} more` : ""}`);
+    } else {
+      lines.push(`      → operates on ${c.contextDir}`);
+    }
   }
+  const hidden = decision.caught.length - MAX_CAUGHT_SHOWN;
+  if (hidden > 0) lines.push(`  … +${hidden} more destructive segment${hidden === 1 ? "" : "s"}`);
   return lines.join("\n");
 }
 
 export default function (pi: ExtensionAPI) {
+  // Herdr's Pi integration (herdr-agent-state.ts) reports working/idle from agent
+  // lifecycle events and otherwise only reacts to this custom event. While it
+  // reports, Herdr skips its screen-based detection, so without this the pane
+  // stays "working" while a confirmation waits for input.
+  const reportHerdrBlocked = (active: boolean, label?: string): void => {
+    if (process.env.HERDR_ENV !== "1" || !process.env.HERDR_PANE_ID) return;
+    try {
+      pi.events.emit("herdr:blocked", active ? { active: true, label } : { active: false });
+    } catch {
+      // Status reporting must never break the gate.
+    }
+  };
+
   pi.on("tool_call", async (event, ctx) => {
     if (event.toolName !== "bash") return;
     const input = event.input as { command?: string; cwd?: string };
@@ -577,10 +645,14 @@ export default function (pi: ExtensionAPI) {
     if (!ctx.hasUI) {
       return { block: true, reason: `Denied: ${decision.reason}` };
     }
-    const ok = await ctx.ui.confirm(
-      "Destructive command outside workspace?",
-      formatPrompt(input.command ?? "", decision, ctx.cwd),
-    );
+    const prompt = "Destructive command outside workspace?";
+    let ok = false;
+    reportHerdrBlocked(true, prompt);
+    try {
+      ok = await ctx.ui.confirm(prompt, formatPrompt(input.command ?? "", decision, ctx.cwd));
+    } finally {
+      reportHerdrBlocked(false);
+    }
     if (!ok) {
       return { block: true, reason: `Denied by user: ${decision.reason}` };
     }
@@ -594,10 +666,14 @@ export default function (pi: ExtensionAPI) {
         result: { output: `Blocked: ${decision.reason}`, exitCode: 1, cancelled: false, truncated: false },
       };
     }
-    const ok = await ctx.ui.confirm(
-      "Destructive command outside workspace?",
-      formatPrompt(event.command, decision, ctx.cwd),
-    );
+    const prompt = "Destructive command outside workspace?";
+    let ok = false;
+    reportHerdrBlocked(true, prompt);
+    try {
+      ok = await ctx.ui.confirm(prompt, formatPrompt(event.command, decision, ctx.cwd));
+    } finally {
+      reportHerdrBlocked(false);
+    }
     if (!ok) {
       return {
         result: { output: `Blocked by user: ${decision.reason}`, exitCode: 1, cancelled: false, truncated: false },

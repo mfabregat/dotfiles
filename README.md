@@ -80,18 +80,21 @@ If you ever want the credential *wiring* backed up (for example with many provid
 
 That file is still not committed as a symlink target — commit a template instead, so an OAuth `/login` never writes a live token into this public repo.
 
-## GNOME and Ubuntu settings
+## GNOME settings (Debian/Ubuntu)
 
-Because GNOME settings are stored in a binary database (`dconf`) under `~/.config/dconf/user`, they cannot be symlinked directly via Stow. A helper script manages syncing these settings as a plain text `.ini` file.
-
-To save your current GNOME settings to the repository, run:
+Because GNOME settings are stored in a binary database (`dconf`) under `~/.config/dconf/user`, they cannot be symlinked directly via Stow. `gnome.sh` syncs them as a plain-text dump:
 
 ```bash
-./gnome.sh save
+./gnome.sh save              # save the live /org/gnome/ settings to the repo
+./gnome.sh diff              # show what differs from the saved file
+./gnome.sh load --dry-run    # preview a restore
+./gnome.sh load              # apply the saved file
 ```
 
-To restore the settings from the repository, run:
+`save` filters enabled/disabled extension lists down to the extensions installed on the current machine, so an Ubuntu config does not try to load Ubuntu-only extensions on Debian. Use `./gnome.sh save --raw` to keep the exact list. Extension and shell-theme changes may need a logout to take effect.
+
+Before `load`, the live settings are backed up under `$XDG_STATE_HOME/dotfiles/gnome/backups/` (default `~/.local/state/...`), keeping the last 10. Pass a backup file to `load` to restore it:
 
 ```bash
-./gnome.sh load
+./gnome.sh load ~/.local/state/dotfiles/gnome/backups/gnome-settings-YYYYMMDD-HHMMSS.XXXXXX.ini
 ```

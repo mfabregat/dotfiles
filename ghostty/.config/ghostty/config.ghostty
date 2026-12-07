@@ -1,23 +1,26 @@
 theme = Gruvbox Dark
 font-family = "JetBrainsMono Nerd Font Mono"
 
+# Splits use ctrl+alt so the alt family stays free for apps (Pi uses
+# alt+up/left/right/enter inside panes).
+
 # Dynamic split based on available space
-keybind = alt+enter=new_split:auto
+keybind = ctrl+alt+enter=new_split:auto
 # Horizontal split (new pane at the bottom)
-keybind = alt+shift+enter=new_split:down
+keybind = ctrl+alt+shift+enter=new_split:down
 
 # Navigation between splits
-keybind = alt+up=goto_split:up
-keybind = alt+down=goto_split:down
-keybind = alt+left=goto_split:left
-keybind = alt+right=goto_split:right
+keybind = ctrl+alt+up=goto_split:up
+keybind = ctrl+alt+down=goto_split:down
+keybind = ctrl+alt+left=goto_split:left
+keybind = ctrl+alt+right=goto_split:right
 
-keybind = alt+q=close_surface
+keybind = ctrl+alt+q=close_surface
 
-keybind = alt+shift+up=resize_split:up,10
-keybind = alt+shift+down=resize_split:down,10
-keybind = alt+shift+left=resize_split:left,10
-keybind = alt+shift+right=resize_split:right,10
+keybind = ctrl+alt+shift+up=resize_split:up,10
+keybind = ctrl+alt+shift+down=resize_split:down,10
+keybind = ctrl+alt+shift+left=resize_split:left,10
+keybind = ctrl+alt+shift+right=resize_split:right,10
 
 
 working-directory = inherit
