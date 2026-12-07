@@ -42,8 +42,9 @@ cd ~/dotfiles && stow herdr
 herdr integration install pi
 
 ssh-keygen -t ed25519 -C "olorin"
-git config --global user.name "Marc Fabregat"
-git config --global user.email "marcfj98@gmail.com"
+# Identity + init.defaultBranch; stow instead of `git config --global` so the
+# symlink survives (git would rewrite ~/.gitconfig and break the link)
+cd ~/dotfiles && stow git
 
 # Install docker
 wget -q -O - https://get.docker.com | sudo bash

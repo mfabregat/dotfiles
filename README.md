@@ -117,6 +117,10 @@ App associations live in `~/.config` rather than dconf, so they get their own pa
 
 Both targets must be installed for the associations to resolve: `install.sh` installs Helium, and VLC comes from the flatpak list. Helium's own profile is tracked separately under `helium/`.
 
+## Git
+
+`~/.gitconfig` is stowed from the `git` package and holds the commit identity plus `init.defaultBranch = main`. Don't set it with `git config --global`, which rewrites the file and replaces the symlink — edit `git/.gitconfig` in the repo instead.
+
 ## GNOME settings (Debian/Ubuntu)
 
 Because GNOME settings are stored in a binary database (`dconf`) under `~/.config/dconf/user`, they cannot be symlinked directly via Stow. `gnome.sh` syncs them as a plain-text dump:
