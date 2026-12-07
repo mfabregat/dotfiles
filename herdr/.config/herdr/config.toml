@@ -8,4 +8,4 @@ name = "gruvbox"
 auto_switch = false
 
 [ui.toast]
-delivery = "system"
+delivery = "terminal"
