@@ -14,6 +14,7 @@ STOW_TARGETS=(
     .config/background
     .config/ghostty/config.ghostty
     .config/herdr/config.toml
+    .config/herdr-auto-title/config.env
     .config/mimeapps.list
     .config/xdg-terminals.list
     .local/share/flatpak/overrides/com.spotify.Client

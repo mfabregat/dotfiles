@@ -158,13 +158,14 @@ That file is still not committed as a symlink target — commit a template inste
 
 ## Herdr
 
-Herdr is the terminal workspace manager that the Pi integration reports agent state to. The `herdr` package stows a single file:
+Herdr is the terminal workspace manager that the Pi integration reports agent state to. The `herdr` package stows two files:
 
 | Path | Notes |
 |---|---|
 | `.config/herdr/config.toml` | Theme (`gruvbox`), `status_indicators = "symbols"`, system toast delivery. |
+| `.config/herdr-auto-title/config.env` | Auto Title plugin settings: session-only naming, no tab position (see below). |
 
-Deliberately **not** tracked: `session.json` and `session-snapshots/` (live workspaces and panes), `*.log`, the `herdr*.sock` sockets, `plugins/` and `plugins.json` (20+ MB GitHub checkouts keyed by absolute machine paths), and `config.toml.bak*`. See `herdr/.gitignore`.
+Deliberately **not** tracked: `session.json` and `session-snapshots/` (live workspaces and panes), `*.log`, the `herdr*.sock` sockets, `plugins/` and `plugins.json` (20+ MB GitHub checkouts keyed by absolute machine paths), `config.toml.bak*`, and Auto Title's `manual-names.json` plus `instances/` (live state living beside the linked `config.env`). See `herdr/.gitignore`.
 
 Changing a setting from Herdr's own UI rewrites `config.toml` through a temp file, which replaces the stow symlink with a regular file. When that happens `ls -l ~/.config/herdr/config.toml` shows a plain file and the repo copy goes stale (this already happened once: `delivery` was `herdr` in the repo while the live file had moved on to `terminal`). Sync it back with:
 
@@ -187,6 +188,27 @@ Plugins are not captured by `config.toml`. The only one installed here is Auto T
 
 ```bash
 herdr plugin install kryptamine/herdr-auto-title --ref stable
+```
+
+### Auto Title settings
+
+Auto Title has no title template: the `›` separator and the
+`position · dir › branch › agent › detail` order are compiled into the plugin.
+It is configured by environment variables in a `config.env`, never in a shell
+profile, read once at startup from the first of `$XDG_CONFIG_HOME/herdr-auto-title`,
+`~/.config/herdr-auto-title`, `~/Library/Application Support` (macOS) — the
+directory `herdr plugin list` prints is **not** read. `stow herdr` links
+`~/.config/herdr-auto-title/config.env`; the repo copy sets two settings:
+`HERDR_AUTO_TITLE_SESSION_ONLY=true`, so a tab or pane is named from its agent
+session's own title (Pi's session name here) and nothing else — no directory,
+branch, process or terminal title stands in — and
+`HERDR_AUTO_TITLE_POSITION=false`, so the tab's position and its `·` are left
+off as well. The directory, branch, icon, status-mark and pane-ID switches that
+shape the string otherwise are listed in the plugin's `config.env.example`.
+Apply a change with:
+
+```bash
+herdr plugin action invoke herdr.auto-title.restart
 ```
 
 ## Desktop defaults (xdg)

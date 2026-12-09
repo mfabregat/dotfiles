@@ -1,6 +1,6 @@
-# Only config.toml is stowed from ~/.config/herdr; the rest is runtime state
-# and must never reach the repo. Listed here so `git add herdr` stays safe if
-# the whole directory is ever copied in.
+# Only config.toml and Auto Title's config.env are stowed; the rest is runtime
+# state and must never reach the repo. Listed here so `git add herdr` stays
+# safe if the whole directory is ever copied in.
 session.json
 session-snapshots/
 *.log
@@ -14,3 +14,10 @@ plugins.json
 
 # herdr's own backups when it rewrites config.toml
 config.toml.bak*
+
+# Auto Title (herdr.auto-title): only config.env is stowed. manual-names.json
+# holds the names it generated and ones set by hand, and instances/ is live
+# per-process state; both sit beside the linked config.env.
+.config/herdr-auto-title/manual-names.json
+.config/herdr-auto-title/instances/
+.config/herdr-auto-title/*.log
