@@ -1,0 +1,16 @@
+# Only config.toml is stowed from ~/.config/herdr; the rest is runtime state
+# and must never reach the repo. Listed here so `git add herdr` stays safe if
+# the whole directory is ever copied in.
+session.json
+session-snapshots/
+*.log
+*.sock
+*.sock.*
+
+# plugin installs: 20+ MB checkouts with absolute machine paths
+plugins/
+plugins.json
+.plugins.lock
+
+# herdr's own backups when it rewrites config.toml
+config.toml.bak*

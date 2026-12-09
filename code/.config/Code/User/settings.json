@@ -14,9 +14,9 @@
         "**/.git/objects/**": true,
         "**/.git/subtree-cache/**": true,
         "**/.vscode/**": true,
-        "build/": true,
-        "install/": true,
-        "log/": true
+        "**/build/**": true,
+        "**/install/**": true,
+        "**/log/**": true
     },
     "files.exclude": {
         "": true,
@@ -25,6 +25,8 @@
         "**/.git": false,
         "**/.git/*": true,
         "**/.hg": false,
+        "**/.pytest_cache/": true,
+        "**/.ruff_cache/": true,
         "**/.svn": false,
         "**/Thumbs.db": false,
         "build/*": true,
@@ -140,7 +142,6 @@
     "remote.forwardOnOpen": false,
     "remote.restoreForwardedPorts": false,
     "dev.containers.forwardWSLServices": false,
-    "dev.containers.mountWaylandSocket": false,
     "terminal.integrated.commandsToSkipShell": [
         "-workbench.action.showCommands"
     ],
@@ -164,7 +165,6 @@
     "cmake.enableAutomaticKitScan": false,
     "terminal.integrated.initialHint": false,
     "editor.minimap.enabled": false,
-    "workbench.colorTheme": "Gruvbox Dark Soft",
     "scm.repositories.visible": 0,
     "git.repositoryScanMaxDepth": 3,
     "explorer.confirmPasteNative": false,
@@ -216,4 +216,10 @@
     "problems.decorations.enabled": false,
     "editor.fontFamily": "JetBrainsMono Nerd Font Mono",
     "terminal.integrated.fontLigatures.enabled": true,
+    "workbench.colorTheme": "Gruvbox Dark Medium",
+    "workbench.experimental.modernUI": false,
+    "remote.SSH.localServerDownload": "always",
+    "gitlens.graph.layout": "editor",
+    "gitlens.graph.details.location": "auto",
+    "markdown.preview.fontSize": 16,
 }

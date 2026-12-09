@@ -1,0 +1,10 @@
+# Flatpak apps installed by install.sh (flathub).
+# Install with: grep -vE '^[[:space:]]*(#|$)' install/flatpak-apps.txt |
+#   xargs sudo flatpak install --system -y flathub
+#
+# Machine-specific extras (Kodi, Faugus, JDownloader, Extension Manager, ...)
+# are installed by hand when needed, not by the installer.
+com.spotify.Client
+com.stremio.Stremio
+md.obsidian.Obsidian
+org.videolan.VLC

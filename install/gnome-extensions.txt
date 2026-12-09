@@ -1,0 +1,11 @@
+# GNOME Shell extensions loaded on this machine, pinned to
+# extensions.gnome.org releases: uuid, then ego's immutable version_tag.
+#
+# install.sh downloads each zip and unzips it into
+# ~/.local/share/gnome-shell/extensions/<uuid>. Settings for both live in the
+# dconf dump (gnome.sh), and enabled-extensions names them.
+#
+# Re-pin after updating an extension:
+#   curl -fsSL "https://extensions.gnome.org/extension-info/?uuid=<uuid>&shell_version=$(gnome-shell --version | grep -oE '[0-9]+')" | jq -r .download_url
+appindicatorsupport@rgcjonas.gmail.com 75340
+mediacontrols@cliffniff.github.com 68560

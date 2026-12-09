@@ -10,3 +10,19 @@ bin/
 
 # pi npm package installs (reproducible via `pi install npm:...`)
 npm/
+
+# machine-local runtime state
+# settings.json is tracked (symlinked from ~/.pi/agent) — it holds real
+# preferences (default model, enabledModels, tuiMode). Pi appends
+# lastChangelogVersion on upgrade, so expect a one-line diff after updates.
+trust.json
+notify-done.log
+crashes.json
+
+# extension configs — personal tuning, may hold secrets; defaults live in code
+config.json
+devcontainer-bash.json
+**/searxng-config/settings.yml
+
+# local-only dependency links
+**/node_modules/
