@@ -224,6 +224,21 @@ Both targets must be installed for the associations to resolve: `install.sh` ins
 
 The `helium/` package is **not** stowed. It holds a Chromium `Preferences` snapshot, which the browser rewrites continuously (and replaces on exit, clobbering any symlink), plus a theme manifest that no longer exists in the live profile.
 
+## VS Code
+
+`~/.config/Code` is stowed as the `code` package, which means the whole directory is one symlink into this repo — and VS Code writes its live profile *through* it (caches, `logs/`, `Crashpad/`, `Local Storage`, `globalStorage`, `workspaceStorage`, `History`, `sync`, cookies, locks). On a first boot that is ~70 MB landing inside the checkout.
+
+Only the user config is tracked:
+
+| Path | Contents |
+|---|---|
+| `.config/Code/User/settings.json` | Editor preferences. |
+| `.config/Code/User/keybindings.json` | Keybindings. |
+| `.config/Code/User/tasks.json` | Task definitions. |
+| `.config/Code/User/snippets/` | Snippets (empty for now; tracked if you add some). |
+
+`code/.gitignore` **whitelists** those instead of blacklisting the runtime junk, so `git add code` stays safe even after a VS Code upgrade invents new cache directories. `.gitignore` is in Stow's default ignore list, so it is not linked into `~/.config/Code`. The ignored files are live application state, not garbage to delete — leave them in place.
+
 ## Git
 
 `~/.gitconfig` is stowed from the `git` package and holds the commit identity plus `init.defaultBranch = main`. Don't set it with `git config --global`, which rewrites the file and replaces the symlink — edit `git/.gitconfig` in the repo instead.
