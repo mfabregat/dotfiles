@@ -39,7 +39,7 @@ Run in this order; `--only`/`--skip` take the names in the first column.
 | Module | What it does |
 |---|---|
 | `upgrade` | `apt-get update` + `full-upgrade` |
-| `base` | curl/git/stow/flatpak/jq/rg/fd/unzip/dconf-cli/btop/tmux/openssh-client, the `fdfind` → `fd` link, `es_ES.UTF-8` + `LC_MESSAGES=en_US.UTF-8` |
+| `base` | curl/git/stow/flatpak/jq/rg/fd/unzip/dconf-cli/btop/tmux/openssh-client/build-essential, the `fdfind` → `fd` link, `es_ES.UTF-8` + `LC_MESSAGES=en_US.UTF-8` |
 | `ssh` | creates `~/.ssh/id_ed25519` (comment = hostname, no passphrase) if missing |
 | `fonts` | JetBrainsMono and Noto Nerd Fonts into `~/.local/share/fonts` |
 | `vscode` | VS Code from Microsoft's apt repo (deb822) |
@@ -83,6 +83,7 @@ docker run --rm -v "$PWD":/mnt -w /mnt koalaman/shellcheck:stable \
 - `flatpak` installs system-wide (`sudo flatpak install --system --noninteractive`), so the apps are available to every user and the progress output stays to one line per ref; the Spotify X11 override is a user override and comes from the `spotify` stow package.
 - `agents` ensures Node ≥ 22.19 + npm from the NodeSource apt repo (Debian 13 ships 20.19, Ubuntu 24.04 ships 18.x, and pi's own installer only installs Node after an interactive prompt), then downloads the pi/herdr installers and runs them locally (never `curl | sh`), with `setsid` so pi's installer does not stop to offer its TUI. `herdr integration install pi` writes into `~/.pi/agent/extensions`, which is a symlink into this repo — that file is tracked on purpose (see the Herdr section).
 - `gnome_desktop` needs a running GNOME session for `dconf load`; over SSH it is skipped with a warning and the checklist reminds you to run `./gnome.sh load` later. After loading, each pinned extension is enabled explicitly with `gnome-extensions enable` (the dump already lists them, but a shell that was running before the zips were unzipped may ignore new ones). Media Controls has no panel button until an MPRIS player (Spotify, VLC, ...) is running. The `version_tag` pins in `install/gnome-extensions.txt` are for GNOME 48 (Debian 13); re-pin them for another GNOME release.
+- `base` includes `build-essential` (`make` + `g++` + libc headers). Native Node modules built with `node-gyp` compile from source when no prebuild matches the platform/ABI, and the toolchain is not part of a stock Debian desktop: without it, `hermes desktop` fails in `node-pty`'s install step with `gyp ERR! stack Error: not found: make`.
 - `verify` exits non-zero only for things the installer was supposed to do. Logins, reboots, Secure Boot, `/etc/fstab` disks, monitor layout, and browser/flatpak accounts are printed as a manual checklist.
 
 ## Usage

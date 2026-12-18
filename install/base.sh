@@ -27,6 +27,9 @@ BASE_PACKAGES=(
     dconf-cli
     btop
     tmux
+    # make + g++ + libc headers: node-gyp compiles native Node modules from
+    # source (node-pty when building hermes desktop, and any future one).
+    build-essential
 )
 
 LOCALE_LANG=${DOTFILES_LOCALE_LANG:-es_ES.UTF-8}
